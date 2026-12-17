@@ -84,6 +84,20 @@ What the branch changes:
   build id stays at the top-left, the error text, the `console answer:` JSON
   and the log tail fill the whole screen (no scrolling needed on a TV), with
   **UPDATE / CLEAR CACHE** at the bottom. Same on `lite.html`.
+- **Crash-proof checkpoint log + live checkpoint.** Every `/t` checkpoint line
+  is mirrored to `localStorage` (`fw1404_lastlog_v1`, last 80 lines) and the
+  page shows the saved tail on the next load as `previous run log (N
+  checkpoints): ...`. While a run is in progress the status line also shows
+  the last checkpoint tag (`step 2/8 - kernel chain + .text patches  |  AA5-...`).
+  A PS4 system dialog such as `There is not enough free system memory.` can
+  take the whole browser down; reopening the page then still shows exactly
+  which `AA...` checkpoint was reached last.
+- **Gate verdict accepts the Pro block order.** V's 654 emits descriptors in
+  ascending block order. On the base plan ORD0 < Z, so lanes 0..7 are
+  ORD0..ORD0+7; on the PS4 Pro plan ORD0 (0x23e7) > Z (0x1ae0), so lanes 0/1
+  are the forged block Z+1 and the prime block Z+9. A lane now matches when
+  it is any V-owned block (ORD0 block, forged block, or prime block), and
+  `forged_seen` records whether the gate bit itself was consumed.
 - **Minimal styling on the main page.** `index.html`, `h.html` and `lite.html`
   are now the same bytes: the 8-step runner with minimal styling (solid black,
   no gradients, no shadows, no pulse animation) so the browser-compositor GPU
@@ -107,7 +121,7 @@ branch `main`, Pages: `main` / `/`):
     git push https://github.com/azmoe/1404hen-fix.git fix/step1-preflight:main
 
 The page is then at `https://azmoe.github.io/1404hen-fix/` and shows its own
-build id (currently `build fw1404-e0f21203685e`). Because the site root is
+build id (currently `build fw1404-1e07113eddac`). Because the site root is
 `/<repo>/`, every path in the page stays relative, so the same tree works under
 either repo name.
 

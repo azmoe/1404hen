@@ -139,9 +139,19 @@ preflight is the per-unit test: `PLAN-OK` -> the 8 steps run; `NO-PLAN` -> that
 boot's map does not fit. A Pro owner who gets `PLAN-OK` (or a Reddit Pro
 success) can help by sending the preflight answer (`free_runs` / `gate_runs`).
 
+First 655-gate test build on the Pro (build `fw1404-d14a834ac74a`, cold boot):
+step 1/8 preflight passed (`PLAN-OK`), step 2/8 started and the PS4 then showed
+its system dialog **"There is not enough free system memory."**; the page (and
+its log) was gone, so the last checkpoint was not visible. The next build
+(`fw1404-1e07113eddac`) mirrors every checkpoint to `localStorage` and shows the
+saved tail after reopening the page (`previous run log (N checkpoints)`), shows
+the last checkpoint tag live in the status line, and accepts the Pro block
+order in the gate verdict (lanes 0/1 = forged block Z+1 / prime block Z+9 when
+ORD0 > Z).
+
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
-`main`, Pages: `main` / `/`). Its build id is `fw1404-e0f21203685e`.
+`main`, Pages: `main` / `/`). Its build id is `fw1404-1e07113eddac`.
 
 ## Why it is wired through the server and not into the bootstrap
 
