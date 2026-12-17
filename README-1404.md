@@ -290,3 +290,9 @@ The blob's full sha256 is
   q 0x41..0x4B; 1080p did not move it. `lite.html` is the remaining cheap
   test; otherwise a Pro-specific heap geometry is needed. Nothing was fired on
   the Pro in any run.
+
+## Pro result of build fw1404-92ac19853219: no dialog, stage 01 ran to the end, gate did not plant the forged bit (build fw1404-27a0ea6d6b15)
+- Tester photo (CUH-7115B): step 2/8 host error "the console's answer does not contain ['"JLE":true', '"bad":0,"sy_call":true'] -- answer: {…}". No PS4 system dialog: the 655 gate is gone. The answer is stage 01's full result `r` (no `NOTHING fired`, so no retry): runs 0x43+29 and 0x1ae0+2656, plan q=0x6b Z=0x1ae0 idxA=0x182a ORD0=0x23e7 NEED=345; `E_gate_region.gate_mode` still reads "655" (stale label in that build).
+- Cause (by construction): on Pro the old gate block 0x60004 is occupied, so the in-bounds import (0x43 into A) wrote the bit at A+0x8280 = A's own bitmap B -- nothing V's 654 consumes (ORD0 sits above q, V maps ORD0 blocks only). The JSON in the photo is truncated, so the `why` line and lanes are not visible.
+- Change (stages/01_fire_bh.js): old gate import first when its block is free (base console: byte-identical to the proven 8/8 gate), else in-bounds import. Records `gate_tag/gate_blk/gate_off/gate_voff/gate_dst/gate_on_gate_leaf/gate_q_before/after/gate_bit_set`, `lanes_final`, `row.why`, and `F_NOTPATCHED` (gate passed on pair N | gate FAILED (n pairs; last why), triple …, no kernel patch).
+- Verified: preflight-sim ALL PASS, `node --check` OK; fake-console harness on both maps picks the right tag (base `old`, Pro `in-bounds`) and the checkpoint text matches. Harness bit-visibility artifact unresolved (harmless; the stage read path was confirmed coherent in a standalone view read). Build fw1404-27a0ea6d6b15, pushed to azmoe/1404hen fix/step1-preflight and azmoe/1404hen-fix main, live verified.
