@@ -80,7 +80,7 @@ and `blockpool_create` (`82628050`), not assumed.
 
 | file | bytes | sha256 (first 16) | origin |
 |------|-------|-------------------|--------|
-| `index.html` / `h.html` | 13221 | `099d053c90ad70c6` | new; ES5 only; loads `host.js?v=<build>`, `manifest="cache.appcache"`, registers `sw.js` on https, payload selector (GoldHEN v2.4b19 default / HEN 2.2.0), shows `build fw1404-<hash>` + **UPDATE / CLEAR CACHE** button |
+| `index.html` / `h.html` | 17227 | `2aed711c00eed75d` | new; ES5 only; dark card UI (tag, title, PAYLOAD selector - GoldHEN v2.4b19 default / HEN 2.2.0, big JB button, progress rail, status/diag box, `build fw1404-<hash>` + **UPDATE / CLEAR CACHE** button); loads `host.js?v=<build>`, `manifest="cache.appcache"`, registers `sw.js` on https |
 | `host.js` | 21865 | `ce69636a6c8654db` | in-page static host: XHR shim + 7-step runner, `/jbstat`, `/cmd`, `/result`, `/t` |
 | `chain_afunix.js` | 1239689 | `6382c9490bea8a58` | verbatim from `zrm`, ran on 14.04 |
 | `int64.js` | 2787 | `a79a3334a3f2c75b` | verbatim |

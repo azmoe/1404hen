@@ -6,62 +6,122 @@
 <title>FW 14.04</title>
 <style>
   *{-webkit-box-sizing:border-box;box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#0c1118;color:#eef3f7;
-    font:18px/1.55 Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%}
+  body{background:#070b10;
+    background-image:-webkit-radial-gradient(50% 0%,circle,#152631 0%,#0a1219 45%,#070b10 100%);
+    background-image:radial-gradient(circle at 50% 0%,#152631 0%,#0a1219 45%,#070b10 100%);
+    color:#e8f1f7;font:16px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-font-smoothing:antialiased}
   #state,#out{display:none!important}
   main{height:100%;display:-webkit-box;display:-webkit-flex;display:flex;
     -webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;
     -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
-    -webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:20px}
-  h1{margin:0;font-size:34px;letter-spacing:1px;font-weight:bold}
-  #gobtn{margin-top:30px;width:70vw;max-width:420px;padding:28px 12px;
-    border:1px solid #3f7d69;border-radius:14px;background:#101a20;
-    color:#65e6b3;font-size:42px;font-weight:bold;letter-spacing:3px}
-  #gobtn:focus{outline:3px solid #65e6b3}
-  #gobtn[disabled]{color:#9aa6b2;border-color:#39454f}
-  #gobtn.done{color:#62e28e;border-color:#2f8151}
-  #gobtn.bad{color:#ff756d;border-color:#7a3834}
-  #rail{width:70vw;max-width:420px;height:5px;margin-top:22px;background:#1b242c;
-    border-radius:3px;overflow:hidden}
-  #fill{height:100%;width:0;background:#65e6b3;-webkit-transition:width .3s;transition:width .3s}
-  #fill.done{background:#62e28e} #fill.bad{background:#ff756d}
-  #gostat{margin-top:14px;min-height:22px;color:#6d7b88;
-    font:13px/1.5 Consolas,monospace;direction:ltr;text-align:center}
-  #gostat.ok{color:#62e28e} #gostat.bad{color:#ff756d}
-  #diag{display:none;width:70vw;max-width:420px;max-height:32vh;overflow:auto;
-    margin-top:14px;padding:10px 12px;border:1px solid #39454f;border-radius:8px;
-    background:#0e151c;color:#c7d2dc;font:11px/1.45 Consolas,monospace;
-    text-align:left;white-space:pre-wrap;word-break:break-all;
-    -webkit-user-select:text;user-select:text;direction:ltr}
-  #buildmsg{margin-top:12px;min-height:16px;color:#55636f;
-    font:11px/1.5 Consolas,monospace;text-align:center;direction:ltr}
-  #updbtn{display:block;margin:8px auto 0;padding:8px 16px;border:1px solid #39454f;
-    border-radius:8px;background:#101a20;color:#8fa3b3;
-    font:12px/1.2 Consolas,monospace;letter-spacing:1px}
-  #updbtn:focus{outline:2px solid #65e6b3}
-  #paysel{margin:0 0 14px}
-  #payloadsel{padding:7px 12px;border:1px solid #39454f;border-radius:8px;
-    background:#101a20;color:#8fa3b3;font:12px/1.2 Consolas,monospace;
-    letter-spacing:1px;direction:ltr}
-  #payloadsel:focus{outline:2px solid #65e6b3}
-  #payloadsel[disabled]{color:#55636f;border-color:#27323b}
+    -webkit-box-align:center;-webkit-align-items:center;align-items:center;
+    padding:24px 16px}
+  #card{position:relative;width:100%;max-width:560px;padding:40px 40px 30px;
+    border:1px solid #1d2d38;border-radius:22px;background:#0d161e;
+    background-image:-webkit-linear-gradient(top,#111d26 0%,#0b131a 100%);
+    background-image:linear-gradient(180deg,#111d26 0%,#0b131a 100%);
+    -webkit-box-shadow:0 28px 70px rgba(0,0,0,.6);box-shadow:0 28px 70px rgba(0,0,0,.6);
+    text-align:center;overflow:hidden}
+  #card:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:#65e6b3;
+    background-image:-webkit-linear-gradient(left,#38bdf8 0%,#65e6b3 55%,#a7f3d0 100%);
+    background-image:linear-gradient(90deg,#38bdf8 0%,#65e6b3 55%,#a7f3d0 100%)}
+  #tag{display:inline-block;margin:2px 0 14px;padding:4px 12px;border:1px solid #24414f;
+    border-radius:999px;color:#7fdcc2;font:12px/1.4 "Courier New",monospace;
+    letter-spacing:2px;text-transform:uppercase;background:rgba(101,230,179,.06)}
+  h1{margin:0;font-size:46px;line-height:1.1;letter-spacing:2px;font-weight:800;color:#f2f8fc}
+  #sub{margin:10px 0 0;color:#8fa6b8;font:13px/1.5 "Courier New",monospace;letter-spacing:1px}
+  #paysel{margin:24px 0 0}
+  #paylab{margin:0 0 7px 4px;color:#7b92a4;font:11px/1 "Courier New",monospace;
+    letter-spacing:2px;text-align:left}
+  #selwrap{position:relative}
+  #selwrap:after{content:"\25BE";position:absolute;right:16px;top:50%;margin-top:-11px;
+    color:#5d7484;font-size:15px;line-height:22px;pointer-events:none}
+  #payloadsel{display:block;width:100%;padding:13px 36px 13px 16px;border:1px solid #2b3f4d;
+    border-radius:12px;background:#0a1219;color:#c3d3e0;
+    font:15px/1.2 "Courier New",monospace;letter-spacing:1px;direction:ltr;text-align:left;
+    -webkit-appearance:none;appearance:none;outline:none}
+  #payloadsel:focus{border-color:#3c8d7a;-webkit-box-shadow:0 0 0 3px rgba(101,230,179,.12);
+    box-shadow:0 0 0 3px rgba(101,230,179,.12)}
+  #payloadsel[disabled]{color:#4f5f6c;border-color:#1b2831}
+  #gobtn{display:block;width:100%;margin:20px 0 0;padding:30px 12px;
+    border:1px solid #2f6f5d;border-radius:16px;background:#0c1b1a;
+    background-image:-webkit-linear-gradient(top,#112824 0%,#0b1a18 100%);
+    background-image:linear-gradient(180deg,#112824 0%,#0b1a18 100%);
+    color:#65e6b3;font:800 50px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;
+    letter-spacing:8px;cursor:pointer;outline:none;
+    -webkit-transition:all .25s;transition:all .25s}
+  #gobtn:focus{outline:3px solid #65e6b3;outline-offset:2px}
+  #gobtn[disabled]{padding:26px 12px;color:#6a7b8a;border-color:#22303a;background:#0b141b;
+    background-image:none;font-size:30px;letter-spacing:5px;cursor:default}
+  #gobtn:not([disabled]){-webkit-animation:pulse 2.2s ease-in-out infinite;
+    animation:pulse 2.2s ease-in-out infinite}
+  @-webkit-keyframes pulse{0%,100%{-webkit-box-shadow:0 0 24px rgba(101,230,179,.10)}
+    50%{-webkit-box-shadow:0 0 0 6px rgba(101,230,179,.05),0 0 34px rgba(101,230,179,.30)}}
+  @keyframes pulse{0%,100%{box-shadow:0 0 24px rgba(101,230,179,.10)}
+    50%{box-shadow:0 0 0 6px rgba(101,230,179,.05),0 0 34px rgba(101,230,179,.30)}}
+  #gobtn.done{color:#7df0a6;border-color:#2f8151;background-image:none;background:#0e1f16;
+    -webkit-animation:none;animation:none}
+  #gobtn.bad{color:#ff8b83;border-color:#7a3834;background-image:none;background:#1d1111;
+    -webkit-animation:none;animation:none}
+  #rail{width:100%;height:8px;margin:20px 0 0;background:#0b141b;border:1px solid #1a2832;
+    border-radius:999px;overflow:hidden}
+  #fill{height:100%;width:0;background:#65e6b3;
+    background-image:-webkit-linear-gradient(left,#38bdf8,#65e6b3);
+    background-image:linear-gradient(90deg,#38bdf8,#65e6b3);
+    -webkit-transition:width .3s;transition:width .3s}
+  #fill.done{background:#62e28e;background-image:none}
+  #fill.bad{background:#ff756d;background-image:none}
+  #gostat{margin-top:16px;min-height:22px;color:#8ea4b6;
+    font:15px/1.5 "Courier New",monospace;letter-spacing:.5px;direction:ltr;
+    text-align:center;word-break:break-word}
+  #gostat.ok{color:#62e28e}
+  #gostat.bad{color:#ff9a92;text-align:left;padding:11px 14px;border:1px solid #3a2220;
+    border-radius:12px;background:rgba(255,117,109,.06);font-size:13px}
+  #diag{display:none;width:100%;max-height:30vh;overflow:auto;margin:14px 0 0;
+    padding:12px 14px;border:1px solid #22323e;border-radius:12px;background:#070d12;
+    color:#c6d4e0;font:13px/1.5 "Courier New",monospace;text-align:left;
+    white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text;
+    direction:ltr}
+  #buildmsg{margin-top:20px;min-height:16px;color:#62788a;
+    font:12px/1.5 "Courier New",monospace;letter-spacing:.5px;text-align:center;direction:ltr}
+  #updbtn{display:inline-block;margin:10px auto 0;padding:11px 22px;border:1px solid #2b3f4d;
+    border-radius:999px;background:transparent;color:#93a9ba;
+    font:12px/1.2 "Courier New",monospace;letter-spacing:1.5px;cursor:pointer;outline:none;
+    -webkit-transition:all .2s;transition:all .2s}
+  #updbtn:focus,#updbtn:active{border-color:#3c8d7a;color:#a7f3d0}
+  #note{margin:16px 0 0;color:#5d7285;font:11px/1.6 "Courier New",monospace;
+    letter-spacing:.5px;text-align:center}
+  @media (max-width:520px){
+    #card{padding:26px 20px 20px;border-radius:18px}
+    h1{font-size:34px}
+    #gobtn{font-size:36px;padding:24px 10px}
+    #gobtn[disabled]{font-size:24px;padding:18px 10px}
+    #gostat.bad{font-size:12px}
+  }
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-b6c281aea29a"></script>
+<script src="./host.js?v=fw1404-f28c78006617"></script>
 <div id="state"></div><div id="out"></div>
 <main>
-  <h1>FW 14.04</h1>
-  <div id="paysel"><select id="payloadsel" title="payload loaded at step 4">
-    <option value="goldhen">PAYLOAD: GoldHEN v2.4b19</option>
-    <option value="hen">PAYLOAD: HEN 2.2.0</option>
-  </select></div>
-  <button id="gobtn" disabled>WAIT</button>
-  <div id="rail"><div id="fill"></div></div>
-  <div id="gostat"></div>
-  <pre id="diag"></pre>
-  <div id="buildmsg"></div>
-  <button id="updbtn" type="button">UPDATE / CLEAR CACHE</button>
+  <section id="card">
+    <div id="tag">PS4 HEN LOADER</div>
+    <h1>FW 14.04</h1>
+    <p id="sub">one-button chain / 7 gated steps</p>
+    <div id="paysel"><div id="paylab">PAYLOAD</div><div id="selwrap"><select id="payloadsel" title="payload loaded at step 4">
+      <option value="goldhen">GoldHEN v2.4b19</option>
+      <option value="hen">HEN 2.2.0</option>
+    </select></div></div>
+    <button id="gobtn" disabled>WAIT</button>
+    <div id="rail"><div id="fill"></div></div>
+    <div id="gostat"></div>
+    <pre id="diag"></pre>
+    <div id="buildmsg"></div>
+    <button id="updbtn" type="button">UPDATE / CLEAR CACHE</button>
+    <div id="note">FW 14.04 only / one press per boot / memory-only until reboot</div>
+  </section>
 </main>
 
 <script>
@@ -193,7 +253,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-b6c281aea29a"; // @bump-build
+  var BUILD = "fw1404-f28c78006617"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -288,7 +348,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-b6c281aea29a";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-f28c78006617";document.body.appendChild(m);
 })();
 </script>
 <script>
