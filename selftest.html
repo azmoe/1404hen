@@ -18,8 +18,10 @@
    in-page host installed by host.js:
      - long-polls GET /cmd, evals, POSTs /result (double-encoded like the chain)
      - posts sync checkpoints to POST /t
-   Exercises the 7-step runner happy path, the "already done" refusal and a
-   forced gate failure at step 2 (must stop before step 3). */
+   Exercises the 8-step runner happy path (preflight + 7 steps), the
+   "already done" refusal, a preflight NO-PLAN stop at step 1, a stage-01
+   "NOTHING fired" halt (retried twice, then step 2 fails) and a forced gate
+   failure at step 3 (safe-exit) which must stop before step 4. */
 (function () {
   "use strict";
   var HOST = window.__HOST;
@@ -61,12 +63,31 @@
     x.send("tag=" + encodeURIComponent(tag) + "&detail=" + encodeURIComponent(detail));
     return { s: x.status, t: x.responseText };
   }
+  function resetRun() {
+    HOST.jb.state = "idle"; HOST.jb.steps = []; HOST.jb.err = null;
+    HOST.jb.ok = null; HOST.jb.step = 0; HOST.jb.phase = ""; HOST.jb.from = 1;
+  }
 
   /* ---- fake console -------------------------------------------------- */
   var received = [];
-  var faultStep2 = false;
+  var faultPreflight = false, faultSafe = false, faultHalt = false;
   function fakeEval(cmd) {
-    if (cmd.length > 100000) return { JLE: true, bad: 0, sy_call: true };
+    if (cmd.indexOf("PREFLIGHT-1404") >= 0) {
+      if (faultPreflight) {
+        return { preflight: "PREFLIGHT-1404", verdict: "NO-PLAN", ok: false,
+                 failed: ["f1_window"], free_runs: ["0xea0+60"],
+                 why: "no free window fits this boot's DMEM map" };
+      }
+      return { preflight: "PREFLIGHT-1404", verdict: "PLAN-OK", ok: true,
+               plan: { q: "0x41", Z: "0x1041", ORD0: "0xea0", NEED: 345 } };
+    }
+    if (cmd.length > 100000) {
+      if (faultHalt) {
+        return { HALTED: "assertion failed -- NOTHING fired, no pool opened",
+                 E_plan: { f1_window: false } };
+      }
+      return { JLE: true, bad: 0, sy_call: true };
+    }
     if (cmd.length > 8000) return "H4 ready (selftest)";
     if (cmd.indexOf("safe:window.__SR_SAFE") >= 0 && cmd.length < 1000) {
       /* Returns a STRING like the real JSON.stringify(...) literal, so the
@@ -74,8 +95,8 @@
          the real chain's ser() posts. The happy path uses the answer real
          14.04 hardware gives after the JLE patch: safe true, but the later
          srRun() early-return rewrote VERDICT to NO-WINDOW. */
-      return faultStep2 ? '{"safe":false,"verdict":null}'
-                        : '{"safe":true,"verdict":"NO-WINDOW"}';
+      return faultSafe ? '{"safe":false,"verdict":null}'
+                       : '{"safe":true,"verdict":"NO-WINDOW"}';
     }
     if (cmd === "H4.load()") return JSON.stringify({ passed: true });
     if (cmd === "H4.mapit()") return JSON.stringify({ spotBad: 0 });
@@ -128,6 +149,13 @@
         x.send(null);
       });
       check("real XHR absolute /README.md rewritten to relative", r2.s === 200 && r2.t.indexOf("1404hen") >= 0, "s=" + r2.s);
+      var r3 = await new Promise(function (res) {
+        var x = new XMLHttpRequest(); x.open("GET", "stages/00_preflight.js", true);
+        x.onreadystatechange = function () { if (x.readyState === 4) res({ s: x.status, t: x.responseText }); };
+        x.send(null);
+      });
+      check("preflight stage is served and carries its marker",
+            r3.s === 200 && r3.t.indexOf("PREFLIGHT-1404") >= 0, "s=" + r3.s);
 
       /* 3. fake console long-poll makes page_alive true */
       consoleLoop();
@@ -136,42 +164,80 @@
       check("/jbstat reports page_alive", st0.page_alive === true && st0.state === "idle",
             "state=" + st0.state + " alive=" + st0.page_alive);
 
-      /* 4. happy path: all 7 gates pass */
+      /* 4. happy path: all 8 gates pass */
       var jb0 = JSON.parse((await xhr("GET", "/jb", null)).t);
-      check("GET /jb starts run", jb0.ok === true && jb0.state === "running" && jb0.total === 7);
+      check("GET /jb starts run", jb0.ok === true && jb0.state === "running" && jb0.total === 8);
       await waitFor(function () { return HOST.jb.state === "done" || HOST.jb.state === "failed"; }, 15000, "run 1 finish");
       var st1 = JSON.parse((await xhr("GET", "/jbstat", null)).t);
       check("run 1 state done", st1.state === "done" && st1.ok === true, "state=" + st1.state + " err=" + st1.err);
-      check("run 1 seven steps all ok", st1.steps.length === 7 && st1.steps.every(function (s) { return s.ok; }),
+      check("run 1 eight steps all ok", st1.steps.length === 8 && st1.steps.every(function (s) { return s.ok; }),
             "steps=" + st1.steps.length);
-      check("run 1 sent exactly 7 commands in order", received.length === 7 &&
-            received[0].length > 100000 && received[1].indexOf("__SR_SAFE") >= 0 &&
-            received[2].length > 8000 && received[3] === "H4.load()" &&
-            received[4] === "H4.mapit()" && received[5] === "H4.check()" &&
-            received[6] === "H4.go('LAUNCH')", "n=" + received.length);
+      check("run 1 sent exactly 8 commands in order", received.length === 8 &&
+            received[0].indexOf("PREFLIGHT-1404") >= 0 &&
+            received[1].length > 100000 && received[2].indexOf("__SR_SAFE") >= 0 &&
+            received[3].length > 8000 && received[4] === "H4.load()" &&
+            received[5] === "H4.mapit()" && received[6] === "H4.check()" &&
+            received[7] === "H4.go('LAUNCH')", "n=" + received.length);
       check("feed ends with JB-DONE", HOST.feed.some(function (e) { return e.k === "log" && e.t.indexOf("JB-DONE") >= 0; }));
 
       /* 5. second press refused */
       var jb1 = JSON.parse((await xhr("GET", "/jb", null)).t);
       check("second /jb refused with already done", jb1.ok === false && jb1.why === "already done", "why=" + jb1.why);
 
-      /* 6. forced gate failure at step 2 must stop before step 3 */
-      faultStep2 = true;
+      /* 6. preflight NO-PLAN: stops at step 1, stage 01 is never sent */
+      faultPreflight = true;
       received = [];
-      HOST.jb.state = "idle"; HOST.jb.steps = []; HOST.jb.err = null; HOST.jb.ok = null;
+      resetRun();
       var jb2 = JSON.parse((await xhr("GET", "/jb", null)).t);
-      check("GET /jb restarts after reset", jb2.ok === true);
-      await waitFor(function () { return HOST.jb.state === "done" || HOST.jb.state === "failed"; }, 15000, "run 2 finish");
+      check("GET /jb restarts after reset (preflight test)", jb2.ok === true);
+      await waitFor(function () { return HOST.jb.state === "done" || HOST.jb.state === "failed"; }, 15000, "preflight-fail finish");
+      var stP = JSON.parse((await xhr("GET", "/jbstat", null)).t);
+      check("preflight NO-PLAN fails at step 1", stP.state === "failed" && stP.step === 1 && stP.steps.length === 1,
+            "state=" + stP.state + " step=" + stP.step + " steps=" + stP.steps.length);
+      check("preflight failure says cold boot and nothing fired",
+            String(stP.err).indexOf("cannot host the exploit plan") >= 0 &&
+            String(stP.err).indexOf("cold boot") >= 0 &&
+            String(stP.err).indexOf("Nothing was fired") >= 0, String(stP.err).slice(0, 140));
+      check("preflight failure sent only 1 command (stage 01 never sent)", received.length === 1, "n=" + received.length);
+
+      /* 7. stage-01 halt that fired NOTHING: retried twice, then fails at step 2 */
+      faultPreflight = false;
+      faultHalt = true;
+      received = [];
+      resetRun();
+      var jb3 = JSON.parse((await xhr("GET", "/jb", null)).t);
+      check("GET /jb restarts after reset (halt test)", jb3.ok === true);
+      await waitFor(function () { return HOST.jb.state === "done" || HOST.jb.state === "failed"; }, 20000, "halt finish");
+      var stH = JSON.parse((await xhr("GET", "/jbstat", null)).t);
+      check("stage-01 NOTHING-fired halt fails at step 2 after 2 retries",
+            stH.state === "failed" && stH.step === 2 &&
+            stH.steps.length === 2 && stH.steps[1].ok === false,
+            "state=" + stH.state + " step=" + stH.step + " steps=" + stH.steps.length);
+      check("halt test sent preflight + 3 attempts = 4 commands", received.length === 4, "n=" + received.length);
+      check("halt error says halted BEFORE firing and cold boot",
+            String(stH.err).indexOf("halted BEFORE firing") >= 0 &&
+            String(stH.err).indexOf("cold boot") >= 0, String(stH.err).slice(0, 140));
+      check("feed logged JB2-RETRY twice",
+            HOST.feed.filter(function (e) { return e.k === "log" && e.t.indexOf("JB2-RETRY") >= 0; }).length === 2);
+
+      /* 8. forced gate failure at step 3 (safe-exit) must stop before step 4 */
+      faultHalt = false;
+      faultSafe = true;
+      received = [];
+      resetRun();
+      var jb4 = JSON.parse((await xhr("GET", "/jb", null)).t);
+      check("GET /jb restarts after reset (safe-exit test)", jb4.ok === true);
+      await waitFor(function () { return HOST.jb.state === "done" || HOST.jb.state === "failed"; }, 15000, "safe-fail finish");
       var st2 = JSON.parse((await xhr("GET", "/jbstat", null)).t);
-      check("run 2 failed at step 2", st2.state === "failed" && st2.step === 2 && st2.steps.length === 2,
+      check("run 4 failed at step 3", st2.state === "failed" && st2.step === 3 && st2.steps.length === 3,
             "state=" + st2.state + " step=" + st2.step + " steps=" + st2.steps.length);
-      check("run 2 error names the missing gate",
+      check("run 4 error names the missing gate",
             String(st2.err).indexOf("does not contain '\"safe\":true'") >= 0, String(st2.err));
-      check("run 2 error includes the console's answer",
+      check("run 4 error includes the console's answer",
             String(st2.err).indexOf('-- answer: {"safe":false,"verdict":null}') >= 0, String(st2.err));
-      check("run 2 sent only 2 commands (stopped before step 3)", received.length === 2, "n=" + received.length);
-      check("/jbstat tail includes JB2-GATE-FAILED",
-            st2.tail.some(function (t) { return t.indexOf("JB2-GATE-FAILED") >= 0; }), "tail=" + st2.tail.length);
+      check("run 4 sent only 3 commands (stopped before step 4)", received.length === 3, "n=" + received.length);
+      check("/jbstat tail includes JB3-GATE-FAILED",
+            st2.tail.some(function (t) { return t.indexOf("JB3-GATE-FAILED") >= 0; }), "tail=" + st2.tail.length);
     } catch (e) {
       check("selftest completed without exception", false, (e && e.stack) || String(e));
     }

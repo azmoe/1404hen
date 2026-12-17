@@ -9,32 +9,75 @@ button to say **JB**, and press it.
 
 `--port N` runs it beside `serve_zrm.py` instead of fighting it for 1992.
 
+The same page is published as a static site with no Python at all:
+https://azmoe.github.io/1404hen-fix/ (branch `fix/step1-preflight`, repo
+`azmoe/1404hen-fix`; the original `main` site is
+https://azmoe.github.io/1404hen/).
+
 ## What the button actually does
 
-Nothing new. It is the session of **2026-12-05** turned into a button: the
-same seven commands, in the same order, with the same gates, and the gate text
-is checked against **the console's own answer** rather than assumed from the
-absence of an error.
+The seven execution commands are the session of **2026-12-05** turned into a
+button, in the same order, with the same gates, and the gate text is checked
+against **the console's own answer** rather than assumed from the absence of
+an error. Step 1 is a read-only preflight added in the `fix/step1-preflight`
+branch (see below).
 
 | # | step | sent | gate the answer must contain |
 |---|------|------|------------------------------|
-| 1 | kernel chain + .text patches | `stages/01_fire_bh.js` | `SAFE-TO-DIE` |
-| 2 | safe-exit gate | a one-line read of `window.__SR_SAFE` | `"safe":true` |
-| 3 | HEN loader | `stages/02_hen_def.js` | `H4 ready` |
-| 4 | payload allowlist | `H4.load()` | `"passed":true` |
-| 5 | map RWX + copy | `H4.mapit()` | `"spotBad":0` |
-| 6 | byte read-back | `H4.check()` | `"ready":true` |
-| 7 | launch | `H4.go('LAUNCH')` | `"started":true` |
+| 1 | preflight (read-only) | `stages/00_preflight.js` | `PLAN-OK` |
+| 2 | kernel chain + .text patches | `stages/01_fire_bh.js` | `"JLE":true` and `"bad":0,"sy_call":true` |
+| 3 | safe-exit gate | a one-line read of `window.__SR_SAFE` | `"safe":true` |
+| 4 | HEN loader | `stages/02_hen_def.js` | `H4 ready` |
+| 5 | payload allowlist | `H4.load()` | `"passed":true` |
+| 6 | map RWX + copy | `H4.mapit()` | `"spotBad":0` |
+| 7 | byte read-back | `H4.check()` | `"ready":true` |
+| 8 | launch | `H4.go('LAUNCH')` | `"started":true` |
 
 **A failed gate stops the run.** Verified by injection, not by reading the
-code: forcing step 2 to answer wrong leaves the transcript at
+code: forcing step 3 (safe-exit) to answer wrong leaves the transcript at
 
-    step 2 (safe-exit gate): the console's answer does not contain '"safe":true'
+    step 3 (safe-exit gate): the console's answer does not contain '"safe":true'
     -- stopping before the next step
 
-and steps 3-7 are never sent, so the loader is never even defined. The happy
-path was verified the same way: all 7 gates present, `JB-DONE`, and a second
+and steps 4-8 are never sent, so the loader is never even defined. The happy
+path was verified the same way: all 8 gates present, `JB-DONE`, and a second
 press refused with `already done`.
+
+## Step 1/8 - the preflight, and the "NOTHING fired" failure
+
+Stage 01 plans its kernel-heap window from the DMEM free map of **this boot**.
+When the console was already used or jailbroken in the same boot (one fire per
+boot: the previous fire's pools are kept open on purpose), that map is
+fragmented and stage 01 halts in its planning assertions with
+
+    assertion failed -- NOTHING fired, no pool opened
+
+before opening any pool or writing any bit. The console is unchanged, but on a
+TV the message is cryptic and the only cure is a full power-off.
+
+`stages/00_preflight.js` runs the **same** planning search first, read-only:
+
+- scans the libkernel veneers for open(5) / close(6) / ioctl(54);
+- opens `/dev/dmem0` and enumerates the free runs by bisection
+  (`0xC0208016` returns the LARGEST free run in a range);
+- measures the gate region (pa hi `0x26..0x50`), derives `Q_LO..Q_HI`;
+- walks the four sweep plans and the `(q, bit-offset, ORD0)` + gate-block
+  search exactly as stage 01 does, including its live `jFree()` checks;
+- closes `/dev/dmem0` and answers `PLAN-OK`, `NO-PLAN` (with the failing
+  assertion names and the free-run list) or `PREFLIGHT-FAIL` (veneer/open
+  problem).
+
+It never imports, releases, mmaps or writes: only the free-run query ioctl is
+issued, so it is safe on any boot. If the verdict is not `PLAN-OK` the run
+stops at step 1 with `Nothing was fired. Fully power off the PS4 (cold boot -
+not Rest Mode), wait 10 s, boot it, open this page and press JB once.` and
+stage 01 is never sent. If stage 01 still halts with `NOTHING fired`, the
+runner retries it up to 2 times (nothing was written) and then reports the same
+cold-boot instruction.
+
+The `fix/step1-preflight` branch is published as its own Pages site:
+https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
+`main`, Pages: `main` / `/`). Its build id is `fw1404-9da55e099340`.
 
 ## Why it is wired through the server and not into the bootstrap
 
@@ -81,16 +124,17 @@ and `blockpool_create` (`82628050`), not assumed.
 | file | bytes | sha256 (first 16) | origin |
 |------|-------|-------------------|--------|
 | `index.html` / `h.html` | 16230 | `86c58836dfe045fe` | new; ES5 only; dark card UI (tag, title, big JB button that reads **Jailbreak Running** while the chain runs, progress rail, status/diag box, `build fw1404-<hash>` + **UPDATE / CLEAR CACHE** button); loads `host.js?v=<build>`, `manifest="cache.appcache"`, registers `sw.js` on https |
-| `host.js` | 21866 | `2b88a6d0f772f173` | in-page static host: XHR shim + 7-step runner, `/jbstat`, `/cmd`, `/result`, `/t` |
+| `host.js` | (branch) | see `cache.appcache` | in-page static host: XHR shim + 8-step runner (preflight + 7), step-1 cold-boot message, stage-01 NOTHING-fired retries, `/jbstat`, `/cmd`, `/result`, `/t` |
 | `chain_afunix.js` | 1239689 | `6382c9490bea8a58` | verbatim from `zrm`, ran on 14.04 |
 | `int64.js` | 2787 | `a79a3334a3f2c75b` | verbatim |
 | `mem.js` | 28202 | `4a1b688e8061372b` | verbatim |
 | `rpc_worker.js` | 6534 | `b3b0e3ee54284764` | verbatim |
-| `stages/01_fire_bh.js` | 236374 | `5c4dd0da8bebb05a` | fire BH, as it ran |
+| `stages/00_preflight.js` | 15031 | `9633de86d013f417` | new; read-only planner check (step 1/8), same search as stage 01, gate `PLAN-OK` |
+| `stages/01_fire_bh.js` | 236374 | `5c4dd0da8bebb05a` | fire BH, as it ran (step 2/8) |
 | `stages/02_hen_def.js` | 13816 | `204a2edf88861d86` | the H4 loader, GoldHEN v2.4b19 only (14 measured gates) |
 | `patches/hen_1404_v2.bin` | 574464 | `15bcd0bb546e2164` | the HEN 2.2.0 blob; kept from upstream, no longer loaded or cached |
 | `patches/goldhen_1404.bin` | 324984 | `7d5985ae6ffd22d6` | GoldHEN v2.4b19 `goldhen.bin` by SiSTRo, verbatim; 14.04 dispatch arms at 0x21b2 / 0x24a5; completed the 7-step run on 14.04 hardware on 2026-12-17 |
-| `serve_1404.py` | 31921 | `0ed6d86c20645613` | `serve_zrm.py` + `/jb` + `/jbstat` |
+| `serve_1404.py` | (branch) | see `cache.appcache` | `serve_zrm.py` + `/jb` + `/jbstat`; same 8 stages, retries and messages as `host.js` |
 
 The page, the loader and the server were edited after this table was first
 written; the rows above were re-measured on 2026-12-16. `chain_afunix.js`,
@@ -109,6 +153,8 @@ The blob's full sha256 is
 - **One press per boot.** A second run in the same boot cannot work: the cred
   gate sees a cred it does not recognise and takes the no-write branch, and
   the kexec stage sees the kernel already patched. Cold boot between attempts.
+  On the `fix/step1-preflight` branch the preflight (step 1/8) detects the
+  fragmented map before firing and tells you to cold boot.
 - **Do not Refresh and do not go Back.** Reloading a page that is driving the
   exploit kills it.
 - HEN restarts SceShellUI itself, so the screen blinks and this page closes.
@@ -123,10 +169,15 @@ The blob's full sha256 is
 
 ## What is NOT claimed here
 
-- GoldHEN v2.4b19 ran through this page on 14.04 hardware on 2026-12-17
-  (7/7 steps, user-verified). The fake-console selftest (17/17) still covers
-  the in-page host paths (happy path, "already done" refusal, forced gate
-  failure at step 2).
-- The seven commands are the ones that succeeded in the 2026-12-05 session;
-  step 2's gate is `"safe":true` (hardware answer `{"safe":true,
+- GoldHEN v2.4b19 ran through the main site on 14.04 hardware on 2026-12-17
+  (7/7 steps, user-verified). The fake-console selftest (27/27 on the fix
+  branch) covers the in-page host paths: 8-step happy path, "already done"
+  refusal, preflight NO-PLAN stop at step 1, stage-01 NOTHING-fired halt with
+  2 retries, forced gate failure at step 3.
+- The preflight's planner port is verified against a simulated DMEM device
+  (fresh boot, the measured 4-run map, the held-region map -> `PLAN-OK`;
+  heavy fragmentation, no free runs, failed gate query -> `NO-PLAN`) and
+  syntax-checked, but has not been exercised on a PS4 yet.
+- The seven execution commands are the ones that succeeded in the 2026-12-05
+  session; step 3's gate is `"safe":true` (hardware answer `{"safe":true,
   "verdict":"NO-WINDOW"}`).

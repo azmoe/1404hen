@@ -94,13 +94,13 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-e34e379289d0"></script>
+<script src="./host.js?v=fw1404-9da55e099340"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
     <div id="tag">PS4 HEN LOADER</div>
     <h1>FW 14.04</h1>
-    <p id="sub">GoldHEN v2.4b19 / one-button chain / 7 gated steps</p>
+    <p id="sub">GoldHEN v2.4b19 / one-button chain / 8 gated steps</p>
     <button id="gobtn" disabled>WAIT</button>
     <div id="rail"><div id="fill"></div></div>
     <div id="gostat"></div>
@@ -192,7 +192,7 @@
       var poll=setInterval(function(){
         get("/jbstat",function(st2,k){
           if(!k)return;
-          var tot=k.total||7;
+          var tot=k.total||8;
           f.style.width=Math.round((k.step||0)/tot*100)+"%";
           if(k.state==="running"){
             b.className="run";b.textContent="Jailbreak Running";
@@ -235,7 +235,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-e34e379289d0"; // @bump-build
+  var BUILD = "fw1404-9da55e099340"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -330,7 +330,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-e34e379289d0";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-9da55e099340";document.body.appendChild(m);
 })();
 </script>
 <script>

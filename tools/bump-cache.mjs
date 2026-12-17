@@ -40,6 +40,7 @@ const APP_FILES = [
   "payload.bin",
   "patches/1404patch.bin",
   "patches/goldhen_1404.bin",
+  "stages/00_preflight.js",
   "stages/01_fire_bh.js",
   "stages/02_hen_def.js",
   "fw14_patch_kexec_1404.js",

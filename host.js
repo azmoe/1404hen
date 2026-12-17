@@ -89,7 +89,7 @@
     inflight: null,            /* {cmd, ts, tries} handed out, unanswered */
     lastPoll: 0,               /* ms timestamp of the last GET /cmd       */
     jb: {
-      state: "idle", step: 0, total: 7, phase: "", ok: null, err: null,
+      state: "idle", step: 0, total: 8, phase: "", ok: null, err: null,
       steps: [], started: null, from: 1
     }
   };
@@ -169,13 +169,24 @@
     return HOST.inflight.cmd;
   }
 
-  /* ---- the seven stages: exact text, order and gates from the       */
-  /*      2026-12-05 hardware session (see serve_1404.py JB_STAGES)    */
+  /* ---- the eight stages: preflight + the seven proven steps --------- */
+  /* Step 1 (preflight) is read-only: it runs the SAME planner search as
+     stages/01_fire_bh.js against this boot's DMEM free map and only gates
+     on "verdict":"PLAN-OK". A console that was already used/jailbroken in
+     this boot has a fragmented map; stage 01 used to die there with
+     "assertion failed -- NOTHING fired" AFTER opening nothing, which is
+     safe but cryptic. Now the run stops at step 1 with a cold-boot
+     instruction and never even sends stage 01. */
   var SAFE_EXIT_LIT =
     '(function(){return JSON.stringify({safe:window.__SR_SAFE===true,' +
     'verdict:(window.__SR&&window.__SR.VERDICT)||null});})()';
 
   var JB_STAGES = [
+    {
+      label: "preflight (read-only)",
+      path: "stages/00_preflight.js", lit: null,
+      gates: ['PLAN-OK'], timeout: 180000
+    },
     {
       label: "kernel chain + .text patches",
       path: "stages/01_fire_bh.js", lit: null,
@@ -246,9 +257,14 @@
     });
   }
 
+  var COLD_BOOT_HINT =
+    "Fully power off the PS4 (cold boot - not Rest Mode), wait 10 s, boot it, " +
+    "open this page and press JB once. One fire per boot.";
+
   function jbRun(from) {
     var jb = HOST.jb;
     var n = from;
+    var retriesLeft = 2;   /* only for step 2 halts that fired NOTHING */
 
     function fail(msg) {
       jb.state = "failed";
@@ -261,7 +277,8 @@
         jb.state = "done";
         jb.ok = true;
         jb.phase = "HEN launched";
-        feedAdd("log", "JB-DONE  all 7 gates passed; HEN thread started");
+        feedAdd("log", "JB-DONE  all " + JB_STAGES.length +
+          " gates passed; HEN thread started");
         return;
       }
       var st = JB_STAGES[n - 1];
@@ -280,10 +297,11 @@
           if (res === null) {
             feedAdd("log", "JB" + n + "-TIMEOUT  " + st.label);
             jb.steps.push({ n: n, label: st.label, ok: false, res: null });
-            fail("step " + n + " (" + st.label + ") returned nothing");
+            fail("step " + n + " (" + st.label + ") returned nothing -- " + COLD_BOOT_HINT);
             return;
           }
           var cands = jbCands(res);
+          var full = String(cands[cands.length - 1]);
           var good = true;
           for (var gi = 0; gi < st.gates.length; gi++) {
             var gate = st.gates[gi], hit = false;
@@ -292,10 +310,19 @@
             }
             if (!hit) { good = false; break; }
           }
+          /* A stage-01 halt that says NOTHING fired left the console
+             untouched (no pool opened, no write) - retry it, bounded. */
+          if (!good && n === 2 && retriesLeft > 0 && full.indexOf("NOTHING fired") >= 0) {
+            retriesLeft--;
+            feedAdd("log", "JB2-RETRY  halted before firing, nothing changed - retry (" +
+              retriesLeft + " left)");
+            setTimeout(next, 2500);
+            return;
+          }
           var gateShown = st.gates.length === 1 ? st.gates[0] : st.gates;
           jb.steps.push({
             n: n, label: st.label, ok: good, gate: gateShown,
-            res: String(res).slice(0, 400)
+            res: String(res).slice(0, 700)
           });
           feedAdd("log", "JB" + n + "-" + (good ? "OK" : "GATE-FAILED") + "  " +
             st.label + "  gate " + pyRepr(gateShown) + " " +
@@ -303,9 +330,23 @@
           if (!good) {
             /* show the deepest unwrapped layer: a string result arrives
                double-JSON-encoded, and the escaped form is unreadable on a TV */
-            var shown = String(cands[cands.length - 1]);
-            if (shown.length > 300) shown = shown.slice(0, 300) + "...";
-            fail("step " + n + " (" + st.label + "): the console's answer does not " +
+            var shown = full;
+            if (shown.length > 500) shown = shown.slice(0, 500) + "...";
+            var lead = "";
+            if (n === 1) {
+              if (full.indexOf('NO-PLAN') >= 0) {
+                lead = "preflight: this boot's console cannot host the exploit plan " +
+                  "(the DMEM map is fragmented - it was most likely already used or " +
+                  "jailbroken in this boot). Nothing was fired. " + COLD_BOOT_HINT + " -- ";
+              } else {
+                lead = "preflight could not run (read-only, nothing was fired). -- ";
+              }
+            } else if (n === 2 && full.indexOf("NOTHING fired") >= 0) {
+              lead = "step 2 halted BEFORE firing (nothing was written; the console is " +
+                "unchanged) - it was most likely already used in this boot. " +
+                COLD_BOOT_HINT + " -- ";
+            }
+            fail(lead + "step " + n + " (" + st.label + "): the console's answer does not " +
               "contain " + pyRepr(gateShown) + " -- answer: " + shown +
               " -- stopping before the next step");
             return;

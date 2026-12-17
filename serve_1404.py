@@ -103,14 +103,24 @@ def feed_add(kind, text):
 # logic; it is that session turned into a button.
 # =======================================================================
 JB_LOCK = threading.Lock()
-JB = {"state": "idle", "step": 0, "total": 7, "phase": "", "ok": None,
+JB = {"state": "idle", "step": 0, "total": 8, "phase": "", "ok": None,
       "err": None, "steps": [], "started": None}
 
 # (label, file-to-send or None, literal-to-send or None, gate substring)
 # A gate is a substring that MUST appear in that step's result, or the run
 # stops. "ok" is never assumed from the absence of an exception: the
 # console's own answer has to say so.
+#
+# Step 1 is the read-only preflight (stages/00_preflight.js): it runs the
+# same planner search as stages/01_fire_bh.js against this boot's DMEM free
+# map and only gates on "verdict":"PLAN-OK". A console already used or
+# jailbroken in this boot has a fragmented map - stage 01 used to halt there
+# with "assertion failed -- NOTHING fired", which is safe but cryptic; now
+# the run stops at step 1 with a cold-boot instruction and stage 01 is
+# never even sent.
 JB_STAGES = [
+    ("preflight (read-only)", "stages/00_preflight.js", None,
+     'PLAN-OK'),
     ("kernel chain + .text patches", "stages/01_fire_bh.js", None,
      ('"JLE":true', '"bad":0,"sy_call":true')),
     ("safe-exit gate",   None,
@@ -123,6 +133,9 @@ JB_STAGES = [
     ("byte read-back",    None, "H4.check()",       '"ready":true'),
     ("launch",            None, "H4.go('LAUNCH')",  '"started":true'),
 ]
+
+COLD_BOOT_HINT = ("Fully power off the PS4 (cold boot - not Rest Mode), wait 10 s, "
+                  "boot it, open this page and press JB once. One fire per boot.")
 
 
 def jb_wait_result(from_index, timeout):
@@ -168,9 +181,13 @@ def jb_cands(raw):
 
 def jb_thread(start=1):
     global JB
-    for n, (label, path, lit, gate) in enumerate(JB_STAGES, 1):
+    retries_left = 2          # only for step 2 halts that fired NOTHING
+    n = 0
+    while n < len(JB_STAGES):
+        n += 1
         if n < start:
             continue
+        label, path, lit, gate = JB_STAGES[n - 1]
         if path is not None:
             fp = os.path.join(ROOT, path.replace("/", os.sep))
             try:
@@ -198,7 +215,8 @@ def jb_thread(start=1):
         if res is None:
             with JB_LOCK:
                 JB["state"] = "failed"
-                JB["err"] = "step %d (%s) returned nothing" % (n, label)
+                JB["err"] = ("step %d (%s) returned nothing -- %s"
+                             % (n, label, COLD_BOOT_HINT))
                 JB["ok"] = False
                 JB["steps"].append({"n": n, "label": label, "ok": False,
                                     "res": None})
@@ -206,10 +224,24 @@ def jb_thread(start=1):
             return
         gates = gate if isinstance(gate, tuple) else (gate,)
         cands = jb_cands(res)
+        full = cands[-1] if cands else ""
         good = all(any(g in c for c in cands) for g in gates)
+        # A stage-01 halt that says NOTHING fired left the console untouched
+        # (no pool opened, no write) - retry it, bounded.
+        if (not good and n == 2 and retries_left > 0
+                and "NOTHING fired" in full):
+            retries_left -= 1
+            feed_add("log", "JB2-RETRY  halted before firing, nothing changed "
+                            "- retry (%d left)" % retries_left)
+            print("%s  %sJB 2/%d%s  %s  retry (%d left)"
+                  % (now(), C.YEL + C.B, len(JB_STAGES), C.R, label,
+                     retries_left))
+            time.sleep(2.5)
+            n -= 1
+            continue
         with JB_LOCK:
             JB["steps"].append({"n": n, "label": label, "ok": good,
-                                "gate": gate, "res": res[:400]})
+                                "gate": gate, "res": res[:700]})
         feed_add("log", "JB%d-%s  %s  gate %r %s"
                  % (n, "OK" if good else "GATE-FAILED", label, gate,
                     "present" if good else "ABSENT"))
@@ -217,19 +249,36 @@ def jb_thread(start=1):
               % (now(), (C.GRN if good else C.RED) + C.B, n, len(JB_STAGES),
                  C.R, label, "OK" if good else "FAILED"))
         if not good:
+            lead = ""
+            if n == 1:
+                if 'NO-PLAN' in full:
+                    lead = ("preflight: this boot's console cannot host the "
+                            "exploit plan (the DMEM map is fragmented - it was "
+                            "most likely already used or jailbroken in this "
+                            "boot). Nothing was fired. " + COLD_BOOT_HINT
+                            + " -- ")
+                else:
+                    lead = ("preflight could not run (read-only, nothing was "
+                            "fired). -- ")
+            elif n == 2 and "NOTHING fired" in full:
+                lead = ("step 2 halted BEFORE firing (nothing was written; the "
+                        "console is unchanged) - it was most likely already "
+                        "used in this boot. " + COLD_BOOT_HINT + " -- ")
             with JB_LOCK:
                 JB["state"] = "failed"
                 JB["ok"] = False
-                JB["err"] = ("step %d (%s): the console's answer does not "
-                             "contain %r -- stopping before the next step"
+                JB["err"] = (lead + "step %d (%s): the console's answer does "
+                             "not contain %r -- stopping before the next step"
                              % (n, label, gate))
             return
     with JB_LOCK:
         JB["state"] = "done"
         JB["ok"] = True
         JB["phase"] = "HEN launched"
-    feed_add("log", "JB-DONE  all 7 gates passed; HEN thread started")
-    print("%s  %sJB DONE%s  all 7 gates passed" % (now(), C.GRN + C.B, C.R))
+    feed_add("log", "JB-DONE  all %d gates passed; HEN thread started"
+             % len(JB_STAGES))
+    print("%s  %sJB DONE%s  all %d gates passed"
+          % (now(), C.GRN + C.B, C.R, len(JB_STAGES)))
 
 
 class C:

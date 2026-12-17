@@ -1,18 +1,20 @@
 # 1404hen - one-button HEN for PS4 firmware 14.04
 
 Serves one page to the PS4 browser. Press **JB** and the page walks the
-console through seven gated commands, stopping at the first gate the console's
-own answer fails.
+console through eight gated commands - a read-only preflight followed by the
+seven proven steps - stopping at the first gate the console's own answer fails.
 
 ## GitHub Pages + web cache (no Python)
 
 The site is fully static. The Python server is no longer needed: `host.js`
-implements the seven-step runner, the `/cmd` long-poll, `/result`, `/t`,
+implements the eight-step runner, the `/cmd` long-poll, `/result`, `/t`,
 `/jb` and `/jbstat` **inside the page** (by wrapping `XMLHttpRequest`), so
 `chain_afunix.js` and the stages are not edited and still talk to the same
 routes - the requests just never leave the browser.
 
-    https://<user>.github.io/1404hen/
+    main site   https://azmoe.github.io/1404hen/       (Pages: main / /)
+    fix branch  https://azmoe.github.io/1404hen-fix/   (branch fix/step1-preflight,
+                                                        repo azmoe/1404hen-fix, Pages: main / /)
 
 1. The repo is served with GitHub Pages **Deploy from a branch: `main` / `/`**
    (`.nojekyll` keeps it raw, no Jekyll). Before every push run
@@ -20,7 +22,59 @@ routes - the requests just never leave the browser.
    hashes of the files being pushed; pushing triggers the Pages rebuild.
 2. On the PS4 browser open the Pages URL. Wait for the button to say **JB**
    (that means the console's REPL is polling `/cmd`), then press it.
-3. Watch `RUN n/7`, then `DONE`. A failed gate shows `STOP` and the reason.
+3. Watch `step n/8 - <phase>`, then `DONE`. A failed gate shows `STOP` and the
+   reason (plus the console's own answer under `console answer:`).
+
+### Fix branch: step-1 preflight (`fix/step1-preflight`)
+
+Symptom it fixes: step 1 used to die with
+
+    JB 1/7 - kernel chain + .text patches  gate FAILED
+    assertion failed -- NOTHING fired, no pool opened
+
+on a console that was **already used / jailbroken in the same boot**. Stage 01
+plans its kernel-heap window from this boot's DMEM free map; after a previous
+fire in the same boot that map is fragmented (the old pools are kept open on
+purpose), the plan assertions fail, and stage 01 halts **before writing
+anything**. That is safe, but cryptic on a TV, and the only cure is a full
+power-off.
+
+What the branch changes:
+
+- **`stages/00_preflight.js`** (new, step 1/8, gate `PLAN-OK`): a read-only
+  stage that runs the *same* planner search as `stages/01_fire_bh.js` - veneer
+  scan, `/dev/dmem0` open, bisection of the free runs, gate-region measurement,
+  the four sweep plans and the (q, bit-offset, ORD0) + gate-block search with
+  the same live `jFree()` checks - and returns `PLAN-OK` / `NO-PLAN` /
+  `PREFLIGHT-FAIL` with the failing assertion names and the free-run list. It
+  only ever issues the free-run query ioctl (`0xC0208016`): no pool, no import,
+  no mmap, no write.
+- If the map cannot host the plan, the run stops at **step 1** with
+  `preflight: this boot's console cannot host the exploit plan ... Nothing was
+  fired. Fully power off the PS4 (cold boot ...), wait 10 s, boot it, open this
+  page and press JB once.` Stage 01 is never sent.
+- If stage 01 still halts with `NOTHING fired`, the runner retries it up to
+  **2 times** (nothing was written, so a retry is safe) and then reports
+  `step 2 halted BEFORE firing (nothing was written; the console is unchanged)
+  ...` with the same cold-boot instruction.
+- Steps 3-8 are the seven proven steps, unchanged; `#sub` now reads
+  `8 gated steps`. `serve_1404.py` keeps the same 8 stages, retry and messages.
+- `selftest.html` now runs **27** checks: 8-step happy path, preflight NO-PLAN
+  stop at step 1 (stage 01 never sent), stage-01 NOTHING-fired halt (2 retries,
+  4 commands sent), forced safe-exit gate failure at step 3 (3 commands sent).
+
+Publishing the branch as its own Pages site (`azmoe/1404hen-fix`, default
+branch `main`, Pages: `main` / `/`):
+
+    git checkout fix/step1-preflight
+    node tools/bump-cache.mjs
+    git push origin fix/step1-preflight
+    git push https://github.com/azmoe/1404hen-fix.git fix/step1-preflight:main
+
+The page is then at `https://azmoe.github.io/1404hen-fix/` and shows its own
+build id (e.g. `build fw1404-9da55e099340`). Because the site root is
+`/<repo>/`, every path in the page stays relative, so the same tree works under
+either repo name.
 
 **Web cache** (two layers, both generated from the same sha256 table):
 
@@ -91,7 +145,7 @@ passes; a wrong file stops at step 4 and the failed gate names appear under
 still in the repo but is no longer loaded or cached.
 
 While the run is in progress the button reads **Jailbreak Running** and the
-line under the progress bar shows `step n/7 - <phase>`.
+line under the progress bar shows `step n/8 - <phase>`.
 
 GoldHEN is by SiSTRo (https://github.com/GoldHEN/), redistributed verbatim
 with its notice in `patches/GOLDHEN-NOTICE.txt` and
@@ -137,9 +191,10 @@ The page is then at `https://<account>.github.io/1404hen/`.
 
 `tools/serve.mjs` is a plain static server - it deliberately has no `/jb`,
 `/jbstat`, `/cmd`, `/result` or `/t` routes, because `host.js` answers those
-in-page. `selftest.html` drives the in-page host with a fake console (7-step
-happy path, "already done" refusal, forced gate failure at step 2) and is
-what verified the port.
+in-page. `selftest.html` drives the in-page host with a fake console (8-step
+happy path, "already done" refusal, preflight NO-PLAN stop, stage-01
+NOTHING-fired halt with retries, forced gate failure at step 3) and is what
+verified the port (27/27).
 
 ### Legacy: Python host
 
@@ -163,31 +218,32 @@ them with that primitive in scope. The host pushes one stage, waits for the
 console's answer, and checks it against a gate before sending the next.
 
 On GitHub Pages the host is `host.js` (in the page); locally it can also be
-`serve_1404.py`. Both run the same seven stages with the same gates.
+`serve_1404.py`. Both run the same eight stages with the same gates.
 
 | # | step | gate the answer must contain |
 |---|------|------------------------------|
-| 1 | kernel chain + `.text` patches | `SAFE-TO-DIE` |
-| 2 | safe-exit gate | `"safe":true` |
-| 3 | HEN loader | `H4 ready` |
-| 4 | payload allowlist | `"passed":true` |
-| 5 | map RWX + copy | `"spotBad":0` |
-| 6 | byte read-back | `"ready":true` |
-| 7 | launch | `"started":true` |
+| 1 | preflight (read-only planner check) | `PLAN-OK` |
+| 2 | kernel chain + `.text` patches | `"JLE":true` and `"bad":0,"sy_call":true` |
+| 3 | safe-exit gate | `"safe":true` |
+| 4 | HEN loader | `H4 ready` |
+| 5 | payload allowlist | `"passed":true` |
+| 6 | map RWX + copy | `"spotBad":0` |
+| 7 | byte read-back | `"ready":true` |
+| 8 | launch | `"started":true` |
 
 **A failed gate stops the run.** The reasoning behind each step, the exact
 commands and the operating notes are in [README-1404.md](README-1404.md).
 
 ## Status, as recorded in README-1404.md
 
-- The seven commands are exactly the ones that succeeded on hardware, in the
-  session of 2026-12-05.
+- The seven execution commands are exactly the ones that succeeded on hardware,
+  in the session of 2026-12-05; step 1/8 is the new read-only preflight.
 - The **button** itself (this page plus the `/jb` runner) has been exercised
-  against a fake console - the happy path and a forced gate failure - and on a
-  real PS4: GoldHEN v2.4b19 completed the full 7-step run on 14.04 on
-  2026-12-17.
-- **One press per boot.** A second run in the same boot cannot work. Cold boot
-  between attempts.
+  against a fake console (27/27 checks) and on a real PS4: GoldHEN v2.4b19
+  completed the full run on 14.04 on 2026-12-17.
+- **One press per boot.** A second run in the same boot cannot work; the
+  preflight (step 1/8) now detects that before firing and tells you to cold
+  boot. Cold boot between attempts.
 - **Do not Refresh and do not go Back** while a run is in progress.
 - HEN restarts SceShellUI itself, so the screen blinks and the page closes.
   That is step 7 succeeding, not a crash.
@@ -197,17 +253,18 @@ commands and the operating notes are in [README-1404.md](README-1404.md).
 | path | what it is |
 |------|------------|
 | `index.html`, `h.html` | the one-button page (same file under two names); loads `host.js`, registers `sw.js` on https |
-| `host.js` | in-page static host: XHR shim + the 7-step `/jb` runner, `/jbstat`, `/cmd` long-poll, `/result`, `/t` - replaces the Python server on GitHub Pages |
+| `host.js` | in-page static host: XHR shim + the 8-step `/jb` runner, `/jbstat`, `/cmd` long-poll, `/result`, `/t` - replaces the Python server on GitHub Pages |
 | `sw.js` | service worker web cache (Cache Storage precache, version bumped by `tools/bump-cache.mjs`) |
 | `cache.appcache` | AppCache manifest for old PS4 WebKit (sha256 per entry, bumped by `tools/bump-cache.mjs`) |
-| `serve_1404.py` | legacy Python host: static server + the same 7-step runner, kept for reference |
+| `serve_1404.py` | legacy Python host: static server + the same 8-step runner, kept for reference |
 | `tools/bump-cache.mjs` | Node script: re-hash cached files, rewrite `cache.appcache` + `sw.js` version |
 | `tools/serve.mjs` | Node static preview server (no virtual routes - `host.js` does that) |
-| `selftest.html` | fake-console test of the in-page host (happy path + gate failure) |
+| `selftest.html` | fake-console test of the in-page host (27 checks: happy path, preflight NO-PLAN, NOTHING-fired retries, gate failure) |
 | `.nojekyll` | tells GitHub Pages to serve the directory as-is |
 | `chain_afunix.js`, `core.js`, `mem.js`, `int64.js`, `ps4_offsets.js`, `rpc_worker.js`, `payload.bin` | the bootstrap |
-| `stages/01_fire_bh.js` | step 1 - kernel chain + `.text` patches |
-| `stages/02_hen_def.js` | step 3 - the `H4` loader |
+| `stages/00_preflight.js` | step 1 - read-only planner check (`PLAN-OK` / `NO-PLAN`) |
+| `stages/01_fire_bh.js` | step 2 - kernel chain + `.text` patches |
+| `stages/02_hen_def.js` | step 4 - the `H4` loader |
 | `patches/hen_1404_v2.bin` | the HEN 2.2.0 blob that `H4.load()` fetches |
 | `fw14_patch_kexec_1404.js`, `patches/1404patch.bin` | the kernel patch set ported from 14.02 |
 | `hen.bin`, `kpayload.bin` | build outputs of the 14.04 HEN port |
@@ -219,7 +276,7 @@ file the console runs. The repository stores files byte-for-byte
 (`.gitattributes` turns off line-ending conversion), so a checkout on any OS
 hashes the same:
 
-    sha256sum chain_afunix.js stages/01_fire_bh.js stages/02_hen_def.js patches/hen_1404_v2.bin
+    sha256sum chain_afunix.js stages/00_preflight.js stages/01_fire_bh.js stages/02_hen_def.js patches/goldhen_1404.bin
 
 ## Documents
 
