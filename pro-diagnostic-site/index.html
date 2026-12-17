@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PS4 Pro - Read-only Diagnostics</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#080b10;color:#eff3f7;font:18px/1.5 Arial,Helvetica,sans-serif}main{max-width:1050px;margin:auto;padding:20px}h1{font-size:28px;margin:8px 0}h2{font-size:21px;margin:12px 0}p{margin:8px 0}.muted{color:#bac5d0}.notice{padding:12px;border:1px solid #536b7f;background:#101c27}.panel{border:1px solid #394654;padding:14px;margin:16px 0}button{font:inherit;min-height:48px;background:#162633;color:#fff;border:1px solid #8aabba;padding:8px 14px;margin:6px 8px 6px 0;cursor:pointer}button:focus,textarea:focus,input:focus{outline:3px solid #e5c76b}button[disabled]{opacity:.5}textarea{width:100%;min-height:140px;background:#06090d;color:#fff;border:1px solid #64778a;font:15px/1.5 monospace;padding:10px;resize:vertical}label{display:block;margin:12px 0 5px}input{font:inherit;width:200px;max-width:100%;padding:7px;background:#06090d;color:#fff;border:1px solid #64778a}pre{font:16px/1.5 monospace;white-space:pre-wrap;word-wrap:break-word;margin:8px 0;overflow:visible}.good{color:#b4edcc}.warn{color:#ffe3a8}#build{font:16px/1.5 monospace;color:#b8dcea}.grid{display:flex;flex-wrap:wrap;gap:12px}.grid>div{flex:1;min-width:190px}.tiny{font-size:15px}details{margin:10px 0}summary{cursor:pointer;font-size:19px}a{color:#b8dcea}
+</style>
+</head>
+<body>
+<main>
+<div id="build">build prodiag-20261218-r1</div>
+<h1>PS4 Pro - Read-only Diagnostics</h1>
+<p class="muted">Separate diagnostic page by azmoe. The existing 1404hen-fix page is unchanged.</p>
+<div class="notice"><strong>No jailbreak run on this page.</strong> No kernel calls, pool imports, memory mapping, grooming, patching, payload loading, cache clearing, or automatic network requests. This page only reads text you provide and, on request, an existing browser log.</div>
+<section class="panel">
+<h2>1. Choose the input</h2>
+<p>On a PC or phone, paste the full console answer or checkpoint log. On the PS4, try <strong>View saved host log</strong>; this works only if the browser still has the original host log on this same origin.</p>
+<button type="button" id="saved">View saved host log (read only)</button>
+<button type="button" id="example">Load Pro example (not a new measurement)</button>
+<button type="button" id="refresh">Reload this diagnostic page</button>
+<label for="input">Console answer / checkpoint log</label>
+<textarea id="input" spellcheck="false" placeholder="Paste JSON, checkpoint text, or a free-run list such as [[67,29],[6880,2656]]"></textarea>
+<div class="grid"><div><label for="runs">Measured free runs (optional JSON)</label><textarea id="runs" spellcheck="false" placeholder="[[67,29],[6880,2656]]"></textarea></div><div><label for="spacing">Assumed A-to-V spacing (bytes)</label><input id="spacing" value="0x14000"><p class="tiny muted">Arithmetic input only. Changing this number does not move any console object or prove a different allocation layout.</p></div></div>
+<button type="button" id="analyze">Analyze text / map</button>
+<p id="status" role="status" class="muted">Ready. No test has run on the console.</p>
+</section>
+<section class="panel" id="summary-panel">
+<h2>2. Diagnostic summary</h2>
+<pre id="summary">Choose an input above.</pre>
+</section>
+<section class="panel">
+<h2>3. Full log, paged for photographs</h2>
+<p class="muted">Nothing is deliberately limited to the last 14 lines. Use FIRST / PREVIOUS / NEXT / LAST. The AA14 / AA15 button locates the first matching checkpoint.</p>
+<button type="button" id="first">FIRST</button><button type="button" id="previous">PREVIOUS</button><button type="button" id="next">NEXT</button><button type="button" id="last">LAST</button><button type="button" id="gate">AA14 / AA15</button>
+<p id="page-info" class="good">No log loaded.</p>
+<pre id="log">No log loaded.</pre>
+<details><summary>Show the complete original input</summary><pre id="raw">No input loaded.</pre></details>
+</section>
+<section class="panel">
+<h2>What this does and does not establish</h2>
+<p><strong>AA16..AA28 alone was a display limit:</strong> the old host status endpoint selected its last 14 log entries. That is different from losing entries in localStorage. Opening the old page again can display the saved log.</p>
+<p><strong>rc 0 is not proof of a visible bit change:</strong> if AA15 says false to false, the observed memory view did not show the expected change. A counter increase and a zero qword can coexist in the report; this page does not invent a hardware explanation.</p>
+<p><strong>SAFE is a logged teardown verdict, not a hardware guarantee.</strong> This page reports it as such. It does not assume a crash can always be recovered by reboot.</p>
+<p><strong>Geometry remains unverified:</strong> a supplied free-run list and an assumed spacing alone cannot establish real A/V addresses or demonstrate a usable alias. This is a log review page, not an active geometry experiment.</p>
+<p class="tiny muted">Build prodiag-20261218-r1 | FW 14.04 case review | log stored by original host: fw1404_lastlog_v1 | diagnostic page writes no localStorage.</p>
+</section>
+</main>
+<script>
+(function (root) {
+  "use strict";
+  var BUILD = "prodiag-20261218-r1";
+  var KEY = "fw1404_lastlog_v1";
+  var PAGE_SIZE = 10;
+  var MAX_TEXT = 524288;
+  var state = { lines: [], page: 0 };
+  var doc = root.document;
+  function el(id) { return doc.getElementById(id); }
+  function txt(id, value) { el(id).textContent = String(value); }
+  function trim(value) { return String(value).replace(/^\s+|\s+$/g, ""); }
+  function number(value) {
+    if (typeof value === "number") return isFinite(value) ? value : NaN;
+    var s = trim(value);
+    if (/^0x[0-9a-f]+$/i.test(s)) return parseInt(s.slice(2), 16);
+    if (/^[0-9]+$/.test(s)) return parseInt(s, 10);
+    return NaN;
+  }
+  function hex(n) { return "0x" + n.toString(16); }
+  function getLines(text) {
+    if (!text) return [];
+    return text.replace(/\r\n?/g, "\n").split("\n");
+  }
+  function parseJson(text) {
+    var start = text.indexOf("{"), end = text.lastIndexOf("}");
+    if (start < 0 || end <= start) return null;
+    try { return JSON.parse(text.slice(start, end + 1)); } catch (ignored) { return null; }
+  }
+  function normalizeRuns(list) {
+    if (Object.prototype.toString.call(list) !== "[object Array]") throw new Error("Free runs must be a JSON array.");
+    if (list.length > 2048) throw new Error("Too many free-run records.");
+    var result = [], i, item, start, count, m;
+    for (i = 0; i < list.length; i++) {
+      item = list[i]; start = NaN; count = NaN;
+      if (Object.prototype.toString.call(item) === "[object Array]") {
+        start = number(item[0]); count = number(item[1]);
+      } else if (typeof item === "string") {
+        m = /^(0x[0-9a-f]+|[0-9]+)\+([0-9]+)$/i.exec(trim(item));
+        if (m) { start = number(m[1]); count = number(m[2]); }
+      } else if (item && typeof item === "object") {
+        start = number(item.lo != null ? item.lo : (item.blk != null ? item.blk : item.start));
+        count = number(item.nblk != null ? item.nblk : (item.n != null ? item.n : item.count));
+      }
+      if (!isFinite(start) || !isFinite(count) || start < 0 || count <= 0 || start % 1 || count % 1 || start + count > 4294967296) {
+        throw new Error("Invalid free-run record " + (i + 1) + ".");
+      }
+      result.push({ start: start, count: count, end: start + count - 1 });
+    }
+    result.sort(function (a, b) { return a.start - b.start; });
+    for (i = 1; i < result.length; i++) {
+      if (result[i].start <= result[i - 1].end) throw new Error("Overlapping free-run records; verify the supplied map.");
+    }
+    return result;
+  }
+  function extractRuns(text, json) {
+    var map = json && json.E_map, direct = null;
+    if (map && map.runs) return normalizeRuns(map.runs);
+    try { direct = JSON.parse(trim(text)); } catch (ignored) {}
+    if (Object.prototype.toString.call(direct) === "[object Array]") {
+      if (direct.length && typeof direct[0] === "string" && !/^0x[0-9a-f]+\+[0-9]+$/i.test(direct[0])) return [];
+      return normalizeRuns(direct);
+    }
+    var match = /free_runs\s*(\[[^\]\n]*\])/i.exec(text);
+    if (match) {
+      try { return normalizeRuns(JSON.parse(match[1])); } catch (ignored2) {}
+    }
+    /* Truncated console JSON may still contain complete run records. */
+    var records = [], re = /"blk"\s*:\s*"(0x[0-9a-f]+)"\s*,\s*"pa"\s*:\s*"[^"]*"\s*,\s*"nblk"\s*:\s*([0-9]+)/ig, hit;
+    while ((hit = re.exec(text))) records.push([hit[1], hit[2]]);
+    return records.length ? normalizeRuns(records) : [];
+  }
+  function findCheckpoint(lines, tag) {
+    var re = new RegExp("\\bAA[0-9]+-" + tag + "\\b"), i;
+    for (i = 0; i < lines.length; i++) if (re.test(lines[i])) return lines[i];
+    return null;
+  }
+  function review(text, runText, spacingText) {
+    if (text.length > MAX_TEXT || runText.length > MAX_TEXT) throw new Error("Input too large: limit is 512 KiB per box.");
+    var json = parseJson(text), lines = getLines(text), runs;
+    if (trim(runText)) {
+      var parsedRuns;
+      try { parsedRuns = JSON.parse(runText); } catch (e) { throw new Error("Measured free runs: enter a valid JSON array."); }
+      runs = normalizeRuns(parsedRuns);
+    } else runs = extractRuns(text, json);
+    var spacing = number(spacingText);
+    if (!isFinite(spacing) || spacing < 0 || spacing % 1 || spacing > 4294967295) throw new Error("Spacing must be a nonnegative integer (decimal or hex).");
+    var output = ["BUILD " + BUILD, "MODE TEXT REVIEW ONLY - NO CONSOLE TEST", "", "CHECKPOINTS"], i, c;
+    var tags = ["GATE-IMPORT", "GATE-DONE", "GATE-VERDICT", "END"];
+    for (i = 0; i < tags.length; i++) {
+      c = findCheckpoint(lines, tags[i]);
+      output.push(c || (tags[i] + ": not present in supplied text"));
+    }
+    output.push("", "OBSERVATIONS");
+    if (/bit\s+false\s*->\s*false|no bit changed/i.test(text)) output.push("The supplied log reports no visible bit change. Import return code 0 alone does not establish a changed bit.");
+    if (/gate_leaf=false/.test(text)) output.push("The supplied checkpoint labels its destination gate_leaf=false; it does not identify the intended gate leaf.");
+    if (/GATE=false/.test(text)) output.push("GATE=false is a failed gate, not a completed jailbreak.");
+    if (/\bSAFE\b/.test(text)) output.push("SAFE occurs in the supplied text. This is a software verdict, not a hardware guarantee.");
+    if (!json && /\"E_map\"|\"ndesc\"/.test(text)) output.push("The console JSON appears incomplete or mixed with other text. Missing fields cannot be inferred.");
+    output.push("", "SUPPLIED MAP (not a fresh hardware measurement)");
+    if (!runs.length) output.push("No complete free-run records found. Paste the measured map in the optional box.");
+    var total = 0, min = null, max = null;
+    for (i = 0; i < runs.length; i++) {
+      total += runs[i].count;
+      /* Range of reported bitmap byte offsets under the existing model.
+         Arithmetic does not prove these bytes are mapped to any object. */
+      var low = 0x8278 + Math.floor(runs[i].start / 64) * 8;
+      var high = 0x8278 + Math.floor(runs[i].end / 64) * 8;
+      if (min === null || low < min) min = low;
+      if (max === null || high > max) max = high;
+      if (i < 20) output.push(hex(runs[i].start) + ".." + hex(runs[i].end) + " (" + runs[i].count + " blocks) | modeled byte offsets " + hex(low) + ".." + hex(high));
+    }
+    if (runs.length > 20) output.push("Additional valid ranges: " + (runs.length - 20) + ". All ranges were included in bounds calculations.");
+    if (runs.length) {
+      output.push("Total supplied blocks: " + total);
+      output.push("Assumed A-to-V spacing: " + hex(spacing) + "; object size assumption: 0x10480.");
+      output.push("Modeled offset bounds: " + hex(min) + ".." + hex(max) + ".");
+      if (max < 0x10480) output.push("All modeled offsets lie below the assumed object size. This is arithmetic only; it does not validate the observed zero qword or an actual allocation layout.");
+      if (max < spacing) output.push("All modeled offsets lie below the assumed A-to-V spacing. That assumption does not predict a destination in V for these supplied ranges.");
+      else output.push("Bounds reach the assumed spacing. Actual object addresses, bit identity and mapping remain unverified; this is not evidence of a working gate.");
+    }
+    output.push("", "NEXT PHOTO", "Photograph this summary, then the AA14 / AA15 log page if those checkpoints exist.", "Do not rerun the original chain just to navigate these logs.");
+    return { summary: output.join("\n"), lines: lines, runs: runs, json: json };
+  }
+  function pageCount() { return Math.max(1, Math.ceil(state.lines.length / PAGE_SIZE)); }
+  function renderLog() {
+    var pages = pageCount(), start = state.page * PAGE_SIZE;
+    if (state.page < 0) state.page = 0;
+    if (state.page >= pages) state.page = pages - 1;
+    start = state.page * PAGE_SIZE;
+    txt("page-info", "Page " + (state.page + 1) + "/" + pages + " | lines " + (state.lines.length ? start + 1 : 0) + ".." + Math.min(start + PAGE_SIZE, state.lines.length) + " of " + state.lines.length);
+    txt("log", state.lines.slice(start, start + PAGE_SIZE).join("\n") || "No log loaded.");
+    el("previous").disabled = state.page === 0;
+    el("next").disabled = state.page >= pages - 1;
+  }
+  function analyze() {
+    try {
+      var text = el("input").value, result = review(text, el("runs").value, el("spacing").value);
+      state.lines = result.lines; state.page = 0;
+      txt("summary", result.summary); txt("raw", text || "No original input.");
+      txt("status", "DONE - text analysis only. No console exploit or hardware probe ran.");
+      renderLog();
+    } catch (e) { txt("status", "Input error: " + e.message); }
+  }
+  function saved() {
+    try {
+      var raw = root.localStorage.getItem(KEY);
+      if (!raw) { txt("status", "No saved original-host log on this browser/origin. Paste a log or load the example; no new chain run is needed."); return; }
+      if (raw.length > MAX_TEXT) throw new Error("Stored log is over 512 KiB.");
+      var list = JSON.parse(raw);
+      if (Object.prototype.toString.call(list) !== "[object Array]") throw new Error("Stored log is not an array.");
+      var i;
+      for (i = 0; i < list.length; i++) if (typeof list[i] !== "string") throw new Error("Stored log contains a non-text record.");
+      el("input").value = list.join("\n"); el("runs").value = ""; analyze();
+    } catch (e) { txt("status", "Saved log unavailable: " + e.message + ". Original storage was not changed."); }
+  }
+  function example() {
+    el("input").value = "EXAMPLE FROM REPORTED PRO RUN - NOT A NEW MEASUREMENT\nAA19-GATE-VERDICT pair 1 lanes none forged_seen=false GATE=false why: gate import rc 0 but no bit changed at A's own bitmap B (last 0x0,0x0) lanes0 0x0 0x0 0x0 0x0\nAA28-END / JB2-GATE-FAILED (exit is SAFE)\nAA14 and AA15 are not included in this example.";
+    el("runs").value = "[[67,29],[6880,2656]]";
+    el("spacing").value = "0x14000"; analyze();
+  }
+  function seekGate() {
+    var i;
+    for (i = 0; i < state.lines.length; i++) {
+      if (/\bAA14-GATE-IMPORT\b|\bAA15-GATE-DONE\b|\bAA[0-9]+-GATE-IMPORT\b/.test(state.lines[i])) {
+        state.page = Math.floor(i / PAGE_SIZE); renderLog(); txt("status", "Located the gate checkpoint. Use NEXT if its following line is on another page."); return;
+      }
+    }
+    txt("status", "AA14 / AA15 are not in this input. Their contents cannot be recovered from AA19 alone.");
+  }
+  root.ProDiag = { review: review, normalizeRuns: normalizeRuns, extractRuns: extractRuns, getLines: getLines, build: BUILD };
+  if (!doc) return;
+  el("saved").onclick = saved; el("example").onclick = example; el("analyze").onclick = analyze;
+  el("refresh").onclick = function () { root.location.replace(root.location.pathname + "?v=" + encodeURIComponent(BUILD) + "&fresh=" + new Date().getTime()); };
+  el("first").onclick = function () { state.page = 0; renderLog(); };
+  el("previous").onclick = function () { state.page--; renderLog(); };
+  el("next").onclick = function () { state.page++; renderLog(); };
+  el("last").onclick = function () { state.page = pageCount() - 1; renderLog(); };
+  el("gate").onclick = seekGate;
+  renderLog();
+}(typeof window !== "undefined" ? window : this));
+</script>
+</body>
+</html>
