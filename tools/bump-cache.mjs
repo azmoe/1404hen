@@ -39,7 +39,6 @@ const APP_FILES = [
   "rpc_worker.js",
   "payload.bin",
   "patches/1404patch.bin",
-  "patches/hen_1404_v2.bin",
   "patches/goldhen_1404.bin",
   "stages/01_fire_bh.js",
   "stages/02_hen_def.js",

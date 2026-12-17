@@ -13,7 +13,7 @@
  */
 "use strict";
 
-var VERSION = "fw1404-f28c78006617"; // @bump-version
+var VERSION = "fw1404-e34e379289d0"; // @bump-version
 var CACHE = VERSION;
 
 var ASSETS = [
@@ -29,7 +29,6 @@ var ASSETS = [
   "./rpc_worker.js",
   "./payload.bin",
   "./patches/1404patch.bin",
-  "./patches/hen_1404_v2.bin",
   "./patches/goldhen_1404.bin",
   "./stages/01_fire_bh.js",
   "./stages/02_hen_def.js",

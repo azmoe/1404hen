@@ -80,24 +80,25 @@ and `blockpool_create` (`82628050`), not assumed.
 
 | file | bytes | sha256 (first 16) | origin |
 |------|-------|-------------------|--------|
-| `index.html` / `h.html` | 17227 | `2aed711c00eed75d` | new; ES5 only; dark card UI (tag, title, PAYLOAD selector - GoldHEN v2.4b19 default / HEN 2.2.0, big JB button, progress rail, status/diag box, `build fw1404-<hash>` + **UPDATE / CLEAR CACHE** button); loads `host.js?v=<build>`, `manifest="cache.appcache"`, registers `sw.js` on https |
-| `host.js` | 21865 | `ce69636a6c8654db` | in-page static host: XHR shim + 7-step runner, `/jbstat`, `/cmd`, `/result`, `/t` |
+| `index.html` / `h.html` | 16230 | `86c58836dfe045fe` | new; ES5 only; dark card UI (tag, title, big JB button that reads **Jailbreak Running** while the chain runs, progress rail, status/diag box, `build fw1404-<hash>` + **UPDATE / CLEAR CACHE** button); loads `host.js?v=<build>`, `manifest="cache.appcache"`, registers `sw.js` on https |
+| `host.js` | 21866 | `2b88a6d0f772f173` | in-page static host: XHR shim + 7-step runner, `/jbstat`, `/cmd`, `/result`, `/t` |
 | `chain_afunix.js` | 1239689 | `6382c9490bea8a58` | verbatim from `zrm`, ran on 14.04 |
 | `int64.js` | 2787 | `a79a3334a3f2c75b` | verbatim |
 | `mem.js` | 28202 | `4a1b688e8061372b` | verbatim |
 | `rpc_worker.js` | 6534 | `b3b0e3ee54284764` | verbatim |
 | `stages/01_fire_bh.js` | 236374 | `5c4dd0da8bebb05a` | fire BH, as it ran |
-| `stages/02_hen_def.js` | 15253 | `c74226faf4ed38f7` | the H4 loader with two measured allowlists: GoldHEN v2.4b19 (default) and the HEN 2.2.0 blob |
-| `patches/hen_1404_v2.bin` | 574464 | `15bcd0bb546e2164` | the HEN 2.2.0 blob |
-| `patches/goldhen_1404.bin` | 324984 | `7d5985ae6ffd22d6` | GoldHEN v2.4b19 `goldhen.bin` by SiSTRo, verbatim; 14.04 dispatch arms at 0x21b2 / 0x24a5 |
+| `stages/02_hen_def.js` | 13816 | `204a2edf88861d86` | the H4 loader, GoldHEN v2.4b19 only (14 measured gates) |
+| `patches/hen_1404_v2.bin` | 574464 | `15bcd0bb546e2164` | the HEN 2.2.0 blob; kept from upstream, no longer loaded or cached |
+| `patches/goldhen_1404.bin` | 324984 | `7d5985ae6ffd22d6` | GoldHEN v2.4b19 `goldhen.bin` by SiSTRo, verbatim; 14.04 dispatch arms at 0x21b2 / 0x24a5; completed the 7-step run on 14.04 hardware on 2026-12-17 |
 | `serve_1404.py` | 31921 | `0ed6d86c20645613` | `serve_zrm.py` + `/jb` + `/jbstat` |
 
 The page, the loader and the server were edited after this table was first
 written; the rows above were re-measured on 2026-12-16. `chain_afunix.js`,
 `core.js`, `mem.js`, `int64.js`, `rpc_worker.js`, `stages/01_fire_bh.js`, the
 HEN blob and the GoldHEN blob are byte-identical to the hashes above (they
-are also listed in `cache.appcache`). Only `stages/02_hen_def.js` changed:
-it now carries the GoldHEN profile next to the original HEN one.
+are also listed in `cache.appcache`). `stages/02_hen_def.js` is the one
+behaviour change: `H4.load()` now loads only GoldHEN v2.4b19 (14 measured
+gates); `patches/hen_1404_v2.bin` is no longer loaded or cached.
 
 The blob's full sha256 is
 `15bcd0bb546e2164e2640bcded2fa8835d4f769b5043288c9636bc7ec37210fe`, and
@@ -116,13 +117,16 @@ The blob's full sha256 is
   settings are left as they are.
 - The run leaks DMEM blocks and some VA until reboot. Harmless in a HEN
   session.
-- The GoldHEN v2.4b19 payload profile (stages/02_hen_def.js, default in the
-  page selector) is measured offline only - it has not been launched on
-  hardware yet. The HEN 2.2.0 profile is the one the 2026-12-05 session used.
+- GoldHEN v2.4b19 is the only payload now and it completed the 7-step run on
+  14.04 hardware on 2026-12-17 (user-verified). The HEN 2.2.0 blob is kept
+  from upstream but is no longer loaded or cached.
 
 ## What is NOT claimed here
 
-The button itself has been exercised against a **fake console** (both the
-happy path and a forced gate failure), not yet against the PS4 - the seven
-commands it sends are exactly the ones that succeeded on hardware, but the
-*button* has not driven a real run. The first real press is the test.
+- GoldHEN v2.4b19 ran through this page on 14.04 hardware on 2026-12-17
+  (7/7 steps, user-verified). The fake-console selftest (17/17) still covers
+  the in-page host paths (happy path, "already done" refusal, forced gate
+  failure at step 2).
+- The seven commands are the ones that succeeded in the 2026-12-05 session;
+  step 2's gate is `"safe":true` (hardware answer `{"safe":true,
+  "verdict":"NO-WINDOW"}`).

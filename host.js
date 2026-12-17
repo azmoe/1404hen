@@ -15,7 +15,7 @@
  * but those requests never leave the page. Everything is client-side; no
  * Python, no backend.
  *
- * It also rewrites absolute same-origin paths ("/patches/hen_1404_v2.bin")
+ * It also rewrites absolute same-origin paths ("/patches/goldhen_1404.bin")
  * to page-relative ones, so the site works under https://<user>.github.io/<repo>/
  * where an absolute path would resolve to the domain root and 404.
  *

@@ -70,56 +70,42 @@ and no run is in progress, the page navigates to `?fresh=` once by itself
 from looping if the server is still serving the old manifest. If a run is in
 progress it only shows `new build ... ready - UPDATE after this run`.
 
-### Payloads: GoldHEN v2.4b19 (default) and HEN 2.2.0
+### Payload: GoldHEN v2.4b19 (the only payload)
 
 Steps 3-7 load one flat .bin payload into RWX memory and run it as a thread
-(H4). Two payloads are in `patches/`, and the page has a **PAYLOAD** selector
-above the button:
+(H4): `patches/goldhen_1404.bin` = `goldhen.bin` from GoldHEN v2.4b19 by
+SiSTRo, verbatim - 324,984 B, sha256
+`7d5985ae6ffd22d66f2a25dd56d0ce3212f87fdd4e67bd7d309401bba2991870`, entry
+`0x16ab`, 5 chunks, sum `0x026387a2`.
 
-| choice | file | bytes | entry | chunks | sha256 |
-|--------|------|-------|-------|--------|--------|
-| **GoldHEN v2.4b19** (default) | `patches/goldhen_1404.bin` | 324,984 | `0x16ab` | 5 | `7d5985ae6ffd22d66f2a25dd56d0ce3212f87fdd4e67bd7d309401bba2991870` |
-| HEN 2.2.0 (proven path) | `patches/hen_1404_v2.bin` | 574,464 | `0x5990` | 9 | `15bcd0bb546e2164e2640bcded2fa8835d4f769b5043288c9636bc7ec37210fe` |
-
-The selector only sets `window.__H4_PAYLOAD` (`"goldhen"` or `"hen"`); it is
-locked once JB is pressed. `H4.load()` in `stages/02_hen_def.js` reads it and
-checks the chosen file against its own measured allowlist - 14 gates for
-GoldHEN, the original 16 for HEN 2.2.0. Nothing is mapped unless every gate
+**Verified on hardware: GoldHEN v2.4b19 completed the 7-step run on a 14.04
+console on 2026-12-17.** There is no payload selector any more; the page
+always loads this file. `H4.load()` in `stages/02_hen_def.js` checks it
+against a 14-gate allowlist measured from the file - size, head `0xE9`, entry,
+chunk count, sum, the 1400/1402/1404 firmware-dispatch arms
+(`66 81 fe 7c 05 75 09 31 c0` at `0x21b2` and `0x24a5`), and the tags
+`[GoldHEN]` @0x4f263, `Installing GoldHEN in Kernel...` @0x4f26d,
+`GoldHEN is already loaded!` @0x4f373. Nothing is mapped unless every gate
 passes; a wrong file stops at step 4 and the failed gate names appear under
-`console answer:`. Cross combinations fail on purpose (tested offline:
-goldhen file + goldhen profile passes, hen file + hen profile passes, each
-with the other profile fails).
+`console answer:`. The upstream HEN 2.2.0 blob (`patches/hen_1404_v2.bin`) is
+still in the repo but is no longer loaded or cached.
 
-GoldHEN 14.04 evidence, measured offline on `goldhen.bin` v2.4b19:
-changelog line "Added support for 6.00, 6.02, 6.20, 6.50, 6.51, 6.70 and
-14.04"; two firmware-dispatch blocks carry the 14.04 arm
-`66 81 fe 7c 05 75 09 31 c0` (cmp si,0x57c; jne; xor eax,eax; call) at
-`0x21b2` and `0x24a5`, right after their 1400 (0x578) and 1402 (0x57a)
-siblings; tags `[GoldHEN]` @0x4f263, `Installing GoldHEN in Kernel...`
-@0x4f26d, `GoldHEN is already loaded!` @0x4f373; additive sum 0x026387a2.
+While the run is in progress the button reads **Jailbreak Running** and the
+line under the progress bar shows `step n/7 - <phase>`.
 
-**Not yet run on hardware through this host.** Steps 1-2 (kernel chain, safe
-exit) and H4.map / check / go are unchanged, so the only new variable is the
-payload itself. If a GoldHEN press stops or the console misbehaves: cold
-boot, reload the page, pick **HEN 2.2.0** and press once - the previously
-working path is still there. GoldHEN is by SiSTRo (https://github.com/GoldHEN/),
-redistributed verbatim with its notice in `patches/GOLDHEN-NOTICE.txt` and
+GoldHEN is by SiSTRo (https://github.com/GoldHEN/), redistributed verbatim
+with its notice in `patches/GOLDHEN-NOTICE.txt` and
 `patches/GOLDHEN-LICENSES.txt`.
 
 ### Fork of upstream: saudid0s/1404hen -> azmoe/1404hen
 
 `azmoe/1404hen` is a real GitHub **fork** of the original project
 `saudid0s/1404hen`. Its `main` is upstream `52752eb Initial public release`
-plus the commits below, all authored as `azmoe`:
-
-    Static GitHub Pages build: in-page host.js runner + web cache (sw.js, cache.appcache), no Python needed
-    Trigger Pages build (branch source)
-    Deploy via Pages branch source; drop Actions workflow (billing-locked); docs
-    Ignore .workbuddy-ai project data
-    Fix step 2 safe-exit gate to "safe":true (hardware gate); show console answer + log tail on failure
-    Show build stamp on page + AppCache update flow (swapCache auto-reload); idempotent bump-cache
-    Add UPDATE / CLEAR CACHE button, auto fresh-nav on new manifest, stamp script URLs (?v=build) + manifest entries; fix bump-cache
-    README: document azmoe/1404hen deploy, repo-local azmoe credential helper, UPDATE button flow
+plus our commits (list them with `git log --oneline upstream/main..main`), all
+authored as `azmoe`: static GitHub Pages port with in-page host + web cache,
+step-2 safe-exit gate fix, build stamp + UPDATE / CLEAR CACHE button, GoldHEN
+v2.4b19 payload (verified on 14.04 hardware), dark card UI with the
+"Jailbreak Running" state.
 
     origin    https://github.com/azmoe/1404hen.git       (fork; Pages: main / /)
     upstream  https://github.com/saudid0s/1404hen.git    (original, read-only)
@@ -212,8 +198,9 @@ commands and the operating notes are in [README-1404.md](README-1404.md).
 - The seven commands are exactly the ones that succeeded on hardware, in the
   session of 2026-12-05.
 - The **button** itself (this page plus the `/jb` runner) has been exercised
-  against a fake console - the happy path and a forced gate failure - not yet
-  against a PS4. The first real press is the test.
+  against a fake console - the happy path and a forced gate failure - and on a
+  real PS4: GoldHEN v2.4b19 completed the full 7-step run on 14.04 on
+  2026-12-17.
 - **One press per boot.** A second run in the same boot cannot work. Cold boot
   between attempts.
 - **Do not Refresh and do not go Back** while a run is in progress.

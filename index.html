@@ -31,20 +31,7 @@
     border-radius:999px;color:#7fdcc2;font:12px/1.4 "Courier New",monospace;
     letter-spacing:2px;text-transform:uppercase;background:rgba(101,230,179,.06)}
   h1{margin:0;font-size:46px;line-height:1.1;letter-spacing:2px;font-weight:800;color:#f2f8fc}
-  #sub{margin:10px 0 0;color:#8fa6b8;font:13px/1.5 "Courier New",monospace;letter-spacing:1px}
-  #paysel{margin:24px 0 0}
-  #paylab{margin:0 0 7px 4px;color:#7b92a4;font:11px/1 "Courier New",monospace;
-    letter-spacing:2px;text-align:left}
-  #selwrap{position:relative}
-  #selwrap:after{content:"\25BE";position:absolute;right:16px;top:50%;margin-top:-11px;
-    color:#5d7484;font-size:15px;line-height:22px;pointer-events:none}
-  #payloadsel{display:block;width:100%;padding:13px 36px 13px 16px;border:1px solid #2b3f4d;
-    border-radius:12px;background:#0a1219;color:#c3d3e0;
-    font:15px/1.2 "Courier New",monospace;letter-spacing:1px;direction:ltr;text-align:left;
-    -webkit-appearance:none;appearance:none;outline:none}
-  #payloadsel:focus{border-color:#3c8d7a;-webkit-box-shadow:0 0 0 3px rgba(101,230,179,.12);
-    box-shadow:0 0 0 3px rgba(101,230,179,.12)}
-  #payloadsel[disabled]{color:#4f5f6c;border-color:#1b2831}
+  #sub{margin:10px 0 0;color:#a7bccd;font:13px/1.5 "Courier New",monospace;letter-spacing:1px}
   #gobtn{display:block;width:100%;margin:20px 0 0;padding:30px 12px;
     border:1px solid #2f6f5d;border-radius:16px;background:#0c1b1a;
     background-image:-webkit-linear-gradient(top,#112824 0%,#0b1a18 100%);
@@ -61,6 +48,9 @@
     50%{-webkit-box-shadow:0 0 0 6px rgba(101,230,179,.05),0 0 34px rgba(101,230,179,.30)}}
   @keyframes pulse{0%,100%{box-shadow:0 0 24px rgba(101,230,179,.10)}
     50%{box-shadow:0 0 0 6px rgba(101,230,179,.05),0 0 34px rgba(101,230,179,.30)}}
+  #gobtn.run{padding:26px 12px;color:#8ee9c8;border-color:#2f6f5d;background-image:none;
+    background:#0c1b1a;font-size:30px;letter-spacing:2px;
+    -webkit-animation:pulse 1.4s ease-in-out infinite;animation:pulse 1.4s ease-in-out infinite}
   #gobtn.done{color:#7df0a6;border-color:#2f8151;background-image:none;background:#0e1f16;
     -webkit-animation:none;animation:none}
   #gobtn.bad{color:#ff8b83;border-color:#7a3834;background-image:none;background:#1d1111;
@@ -84,36 +74,33 @@
     color:#c6d4e0;font:13px/1.5 "Courier New",monospace;text-align:left;
     white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text;
     direction:ltr}
-  #buildmsg{margin-top:20px;min-height:16px;color:#62788a;
+  #buildmsg{margin-top:20px;min-height:16px;color:#7e93a5;
     font:12px/1.5 "Courier New",monospace;letter-spacing:.5px;text-align:center;direction:ltr}
   #updbtn{display:inline-block;margin:10px auto 0;padding:11px 22px;border:1px solid #2b3f4d;
-    border-radius:999px;background:transparent;color:#93a9ba;
+    border-radius:999px;background:transparent;color:#a7bccd;
     font:12px/1.2 "Courier New",monospace;letter-spacing:1.5px;cursor:pointer;outline:none;
     -webkit-transition:all .2s;transition:all .2s}
   #updbtn:focus,#updbtn:active{border-color:#3c8d7a;color:#a7f3d0}
-  #note{margin:16px 0 0;color:#5d7285;font:11px/1.6 "Courier New",monospace;
+  #note{margin:16px 0 0;color:#6e8496;font:11px/1.6 "Courier New",monospace;
     letter-spacing:.5px;text-align:center}
   @media (max-width:520px){
     #card{padding:26px 20px 20px;border-radius:18px}
     h1{font-size:34px}
     #gobtn{font-size:36px;padding:24px 10px}
     #gobtn[disabled]{font-size:24px;padding:18px 10px}
+    #gobtn.run{font-size:22px;padding:20px 10px;letter-spacing:1px}
     #gostat.bad{font-size:12px}
   }
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-f28c78006617"></script>
+<script src="./host.js?v=fw1404-e34e379289d0"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
     <div id="tag">PS4 HEN LOADER</div>
     <h1>FW 14.04</h1>
-    <p id="sub">one-button chain / 7 gated steps</p>
-    <div id="paysel"><div id="paylab">PAYLOAD</div><div id="selwrap"><select id="payloadsel" title="payload loaded at step 4">
-      <option value="goldhen">GoldHEN v2.4b19</option>
-      <option value="hen">HEN 2.2.0</option>
-    </select></div></div>
+    <p id="sub">GoldHEN v2.4b19 / one-button chain / 7 gated steps</p>
     <button id="gobtn" disabled>WAIT</button>
     <div id="rail"><div id="fill"></div></div>
     <div id="gostat"></div>
@@ -156,11 +143,6 @@
   var b=document.getElementById("gobtn"),s=document.getElementById("gostat"),
       f=document.getElementById("fill"),d=document.getElementById("diag"),
       armed=false,pressed=false;
-  /* Payload chosen before the press; H4.load() (stages/02_hen_def.js) reads
-     window.__H4_PAYLOAD at step 4. Default is GoldHEN v2.4b19. */
-  var psel=document.getElementById("payloadsel");
-  function syncPayload(){ if(psel) window.__H4_PAYLOAD=psel.value; }
-  if(psel){ psel.onchange=syncPayload; syncPayload(); }
   function hideDiag(){ d.style.display="none"; d.textContent=""; }
   function showDiag(t){
     if(!t)return;
@@ -199,11 +181,11 @@
 
   b.onclick=function(){
     if(b.disabled||pressed)return;
-    pressed=true;b.disabled=true;if(psel)psel.disabled=true;b.textContent="RUN";
+    pressed=true;b.disabled=true;b.className="run";b.textContent="Jailbreak Running";
     s.className="";s.textContent="";hideDiag();
     get("/jb",function(st,j){
       if(!j||!j.ok){
-        b.className="bad";s.className="bad";
+        b.className="bad";b.textContent="STOP";s.className="bad";
         s.textContent=(j&&j.why)||("http "+st);
         return;
       }
@@ -213,8 +195,8 @@
           var tot=k.total||7;
           f.style.width=Math.round((k.step||0)/tot*100)+"%";
           if(k.state==="running"){
-            b.textContent="RUN "+(k.step||0)+"/"+tot;
-            s.textContent=k.phase||"";
+            b.className="run";b.textContent="Jailbreak Running";
+            s.textContent="step "+(k.step||0)+"/"+tot+(k.phase?(" - "+k.phase):"");
           }else if(k.state==="done"){
             clearInterval(poll);
             f.className="done";f.style.width="100%";
@@ -253,7 +235,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-f28c78006617"; // @bump-build
+  var BUILD = "fw1404-e34e379289d0"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -348,7 +330,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-f28c78006617";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-e34e379289d0";document.body.appendChild(m);
 })();
 </script>
 <script>
