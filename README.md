@@ -99,51 +99,36 @@ with its notice in `patches/GOLDHEN-NOTICE.txt` and
 
 ### Fork of upstream: saudid0s/1404hen -> azmoe/1404hen
 
-`azmoe/1404hen` is a real GitHub **fork** of the original project
+`azmoe/1404hen` is a GitHub **fork** of the original project
 `saudid0s/1404hen`. Its `main` is upstream `52752eb Initial public release`
-plus our commits (list them with `git log --oneline upstream/main..main`), all
-authored as `azmoe`: static GitHub Pages port with in-page host + web cache,
-step-2 safe-exit gate fix, build stamp + UPDATE / CLEAR CACHE button, GoldHEN
-v2.4b19 payload (verified on 14.04 hardware), dark card UI with the
-"Jailbreak Running" state.
+plus our commits (list them with `git log --oneline upstream/main..main`):
+static GitHub Pages port with in-page host + web cache, step-2 safe-exit gate
+fix, build stamp + UPDATE / CLEAR CACHE button, GoldHEN v2.4b19 payload
+(verified on 14.04 hardware), dark card UI with the "Jailbreak Running" state.
+All of them are authored as `azmoe`.
 
-    origin    https://github.com/azmoe/1404hen.git       (fork; Pages: main / /)
-    upstream  https://github.com/saudid0s/1404hen.git    (original, read-only)
-    old       https://github.com/aungxinmoe/1404hen.git  (first standalone copy, not a fork)
-    page      https://azmoe.github.io/1404hen/
+    page      https://azmoe.github.io/1404hen/   (Pages: main / /)
+    upstream  https://github.com/saudid0s/1404hen.git
 
-Pushing works without switching the global `gh` login: this repo has a local
-credential helper that answers with `gh auth token -u azmoe` (it resets the
-inherited helper list first, so the osxkeychain entry for the other account
-is not used). `user.name` / `user.email` are set locally to `azmoe` /
-`63962249+azmoe@users.noreply.github.com`, so new commits are authored as
-azmoe:
+Keeping in sync with upstream (our commits stay on top):
 
-    git config --local --add credential.https://github.com.helper ""
-    git config --local --add credential.https://github.com.helper \
-      '!f() { if [ "$1" = "get" ]; then echo username=azmoe; echo "password=$(/opt/homebrew/bin/gh auth token -u azmoe 2>/dev/null)"; fi; }; f'
-    git config --local user.name azmoe
-    git config --local user.email 63962249+azmoe@users.noreply.github.com
-
-Pull upstream changes and keep our work on top:
-
+    git remote add upstream https://github.com/saudid0s/1404hen.git   # once
     git fetch upstream
-    git rebase upstream/main          # our commits stay above upstream; fix conflicts if it touched the same lines
+    git rebase upstream/main
     node tools/bump-cache.mjs         # new build id + cache.appcache + sw.js
     git push --force-with-lease origin main
 
-How the fork was made (for reference):
+Publishing the same tree on any other GitHub account (no code change - every
+path in the page is relative). With `gh` logged in as `<account>`:
 
-    GH_TOKEN=$(gh auth token -u azmoe) gh api --method POST repos/saudid0s/1404hen/forks \
+    gh api --method POST repos/saudid0s/1404hen/forks \
       -f name=1404hen -F default_branch_only=true
-    git remote add upstream https://github.com/saudid0s/1404hen.git && git fetch upstream
-    git rebase --onto upstream/main --root -X theirs main     # replay our snapshot + commits on upstream
-    git push origin main
-    GH_TOKEN=$(gh auth token -u azmoe) gh api --method POST repos/azmoe/1404hen/pages \
+    git remote add fork https://github.com/<account>/1404hen.git
+    git push fork main
+    gh api --method POST repos/<account>/1404hen/pages \
       -f build_type=legacy -f 'source[branch]=main' -f 'source[path]=/'
 
-Nothing in the page hard-codes the owner: every path is relative, so it works
-under any `<user>.github.io/<repo>/`.
+The page is then at `https://<account>.github.io/1404hen/`.
 
 ### Local preview without Python
 
