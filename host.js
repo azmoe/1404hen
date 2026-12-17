@@ -99,10 +99,24 @@
     try { var a = JSON.parse(raw); return (a && typeof a.length === "number") ? a : []; }
     catch (e) { return []; }
   }
+  /* the QA line is a few hundred characters; everything else is one
+     checkpoint line. Cap by characters, not by count, so the first
+     checkpoints (AA1..AA15) are never dropped on a long run. */
   function saveLog(line) {
-    SAVED.push(String(line));
-    while (SAVED.length > 80) SAVED.shift();
+    line = String(line);
+    SAVED.push(line);
+    var tot = 0, i;
+    for (i = 0; i < SAVED.length; i++) tot += SAVED[i].length + 1;
+    while (SAVED.length > 160 || tot > 20000) {
+      tot -= SAVED.shift().length + 1;
+    }
     lsSet(LS_KEY, JSON.stringify(SAVED));
+  }
+  /* a run that never reached a checkpoint must not be wiped by the
+     "run started" line -- keep it until the first real AA line arrives */
+  function noteRunStart(line) {
+    var last = SAVED.length ? SAVED[SAVED.length - 1] : "";
+    if (last.indexOf(" run started") < 0) saveLog(line);
   }
   SAVED = loadSaved();
   try { window.__PREVLOG = SAVED.slice(); } catch (e) { }
@@ -123,7 +137,18 @@
   function feedAdd(kind, text) {
     HOST.feed.push({ i: HOST.feed.length, k: kind, t: String(text), ts: hhmmss() });
     if (kind === "log") {
-      try { saveLog(hhmmss() + " " + String(text)); } catch (e) { }
+      var lt = String(text);
+      if (/^AA\d+-/.test(lt)) {
+        /* first real checkpoint of the new run: drop the old run's lines
+           that sit above this run's "run started" marker (if any) */
+        for (var si = SAVED.length - 1; si >= 0; si--) {
+          if (SAVED[si].indexOf(" run started") >= 0) {
+            SAVED = SAVED.slice(si);
+            break;
+          }
+        }
+      }
+      try { saveLog(hhmmss() + " " + lt); } catch (e) { }
     }
     if (kind === "res") notifyResultWaiters();
   }
@@ -448,11 +473,9 @@
     jb.steps = [];
     jb.started = hhmmss();
     jb.from = from;
-    /* a new run replaces the saved log of the previous one */
-    SAVED = [];
-    lsDel(LS_KEY);
-    try { window.__PREVLOG = []; } catch (e) { }
-    try { saveLog(hhmmss() + " build " + (window.__BUILD || "?") + " run started"); } catch (e) { }
+    /* the previous run's log stays on screen until the new run writes its
+       first checkpoint (feedAdd / clearSaved on the first AA line) */
+    try { noteRunStart(hhmmss() + " build " + (window.__BUILD || "?") + " run started"); } catch (e) { }
     reply(200, JSON.stringify({ ok: true, state: "running", from: from, total: JB_STAGES.length }),
       "application/json");
     jbRun(from);
