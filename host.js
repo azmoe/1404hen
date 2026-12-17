@@ -322,7 +322,7 @@
           var gateShown = st.gates.length === 1 ? st.gates[0] : st.gates;
           jb.steps.push({
             n: n, label: st.label, ok: good, gate: gateShown,
-            res: String(res).slice(0, 700)
+            res: String(res).slice(0, 2000)
           });
           feedAdd("log", "JB" + n + "-" + (good ? "OK" : "GATE-FAILED") + "  " +
             st.label + "  gate " + pyRepr(gateShown) + " " +
@@ -331,13 +331,15 @@
             /* show the deepest unwrapped layer: a string result arrives
                double-JSON-encoded, and the escaped form is unreadable on a TV */
             var shown = full;
-            if (shown.length > 500) shown = shown.slice(0, 500) + "...";
+            if (shown.length > 1400) shown = shown.slice(0, 1400) + "...";
             var lead = "";
             if (n === 1) {
               if (full.indexOf('NO-PLAN') >= 0) {
-                lead = "preflight: this boot's console cannot host the exploit plan " +
-                  "(the DMEM map is fragmented - it was most likely already used or " +
-                  "jailbroken in this boot). Nothing was fired. " + COLD_BOOT_HINT + " -- ";
+                lead = "preflight: this boot's DMEM map cannot host the exploit plan " +
+                  "(read-only check, nothing was fired). If the console was already " +
+                  "used or jailbroken earlier in this boot, cold boot it: " + COLD_BOOT_HINT +
+                  " If it still stops after a cold boot, send this console answer " +
+                  "(free_runs / gate_runs / q_window / failed). -- ";
               } else {
                 lead = "preflight could not run (read-only, nothing was fired). -- ";
               }

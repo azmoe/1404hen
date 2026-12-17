@@ -17,6 +17,10 @@
  *   D heavy fragmentation (no 12-block run in q window)      -> NO-PLAN
  *   E gate-region query fails and no free gate block         -> NO-PLAN
  *   F no free runs at all                                    -> NO-PLAN
+ *   G1 PS4 Pro CUH-7200 low map ["0x43+29","0x1ae0+2656"] plus a second
+ *      gate run (0x60a90+64) that hosts q=0x6B's Jgate       -> PLAN-OK
+ *   G2 same low map, gate region with only 0x60000+704       -> NO-PLAN
+ *   G3 same low map, gate run exactly 0x60a81+53             -> PLAN-OK
  *
  * It also asserts that every case opens /dev/dmem0 exactly once and closes it
  * exactly once (the preflight must never leak the fd) and that the only ioctl
@@ -139,5 +143,13 @@ all = run("C held 0x1074..0x1468 (eight fires)", [[0xea0, 468], [0x1469, 151], [
 all = run("D heavy fragmentation", [[0xea0, 60], [0x1500, 50], [0x60002, 702]], {}, "NO-PLAN") && all;
 all = run("E gate query fails, no free gate block", [[0xea0, 1632]], { gateFails: true }, "NO-PLAN") && all;
 all = run("F no free runs", [[0x60002, 702]], {}, "NO-PLAN") && all;
+/* PS4 Pro CUH-7200 / 14.04, cold boot, from the live preflight answer:
+   free_runs ["0x43+29","0x1ae0+2656"], gate region largest run 0x60000+704. */
+all = run("G1 PS4 Pro low map + gate run covering q=0x6B (0x60a90+64)",
+  [[0x43, 29], [0x1ae0, 2656], [0x60000, 704], [0x60a90, 64]], {}, "PLAN-OK") && all;
+all = run("G2 PS4 Pro low map, gate region only 0x60000+704",
+  [[0x43, 29], [0x1ae0, 2656], [0x60000, 704]], {}, "NO-PLAN") && all;
+all = run("G3 PS4 Pro low map + exact gate run 0x60a81+53",
+  [[0x43, 29], [0x1ae0, 2656], [0x60000, 704], [0x60a81, 53]], {}, "PLAN-OK") && all;
 console.log(all ? "ALL PASS" : "SOME FAILED");
 process.exit(all ? 0 : 1);

@@ -74,12 +74,14 @@
   function fakeEval(cmd) {
     if (cmd.indexOf("PREFLIGHT-1404") >= 0) {
       if (faultPreflight) {
-        return { preflight: "PREFLIGHT-1404", verdict: "NO-PLAN", ok: false,
-                 failed: ["f1_window"], free_runs: ["0xea0+60"],
+        return { preflight: "PREFLIGHT-1404", read_only: true, verdict: "NO-PLAN", ok: false,
+                 free_runs: ["0x43+29", "0x1ae0+2656"], gate_runs: ["0x60000+704"],
+                 q_window: "0x41..0x4b", failed: ["f1_window", "f7_any_gate"], plan: null,
                  why: "no free window fits this boot's DMEM map" };
       }
-      return { preflight: "PREFLIGHT-1404", verdict: "PLAN-OK", ok: true,
-               plan: { q: "0x41", Z: "0x1041", ORD0: "0xea0", NEED: 345 } };
+      return { preflight: "PREFLIGHT-1404", read_only: true, verdict: "PLAN-OK", ok: true,
+               free_runs: ["0xea0+1632"], gate_runs: ["0x60002+702"], q_window: "0x41..0x4b",
+               failed: [], plan: { q: "0x41", Z: "0x1041", ORD0: "0xea0", NEED: 345 } };
     }
     if (cmd.length > 100000) {
       if (faultHalt) {
@@ -197,7 +199,8 @@
       check("preflight failure says cold boot and nothing fired",
             String(stP.err).indexOf("cannot host the exploit plan") >= 0 &&
             String(stP.err).indexOf("cold boot") >= 0 &&
-            String(stP.err).indexOf("Nothing was fired") >= 0, String(stP.err).slice(0, 140));
+            String(stP.err).indexOf("nothing was fired") >= 0 &&
+            String(stP.err).indexOf("free_runs") >= 0, String(stP.err).slice(0, 140));
       check("preflight failure sent only 1 command (stage 01 never sent)", received.length === 1, "n=" + received.length);
 
       /* 7. stage-01 halt that fired NOTHING: retried twice, then fails at step 2 */

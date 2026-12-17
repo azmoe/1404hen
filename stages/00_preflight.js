@@ -6,7 +6,7 @@
  *     "assertion failed -- NOTHING fired, no pool opened"
  * when the DMEM free map of THIS boot cannot host its plan. Nothing is
  * written on that path (it only queried the free map and closed /dev/dmem0),
- * but on a TV the message is cryptic, and the usual cause is that the console
+ * but on a TV the message is cryptic, and one usual cause is that the console
  * was already used / jailbroken in the same boot (one fire per boot: the
  * previous fire's pools are kept open and the map is fragmented). The only
  * cure is a full power-off (cold boot).
@@ -17,7 +17,14 @@
  *   - scans the libkernel veneers for open(5) / close(6) / ioctl(54)
  *   - opens /dev/dmem0 and enumerates the free runs by bisection
  *     (ioctl 0xC0208016 returns the LARGEST free run in a range)
- *   - measures the gate region (pa hi 0x26..0x50), derives Q_LO..Q_HI
+ *   - bisects the gate region (pa hi 0x26..0x50) the same way and keeps
+ *     EVERY free run, not just the largest (a PS4 Pro CUH-7200 / 14.04 boot
+ *     showed low runs "0x43+29","0x1ae0+2656" with the gate region's largest
+ *     run at 0x60000+704, so the single-run window stopped at q=0x4B while
+ *     the only usable Z qword was 0x1AE0 -> q=0x6B -> Jgate 0x60A81..0x60AB5)
+ *   - derives Q_LO..Q_HI over the full structural range 0x41..0x7F: a q is
+ *     feasible when its Jgate window [idxA*64+1, idxA*64+53] touches ANY
+ *     gate run
  *   - walks the four sweep plans and the (q, bit-offset, ORD0) + gate-block
  *     search exactly as stage 01 does, including its live jFree() checks
  *   - closes /dev/dmem0 and returns
@@ -58,10 +65,8 @@
   if (!WANT[6]) miss.push(6);
   if (!WANT[54]) miss.push(54);
   if (miss.length) {
-    r.verdict = "PREFLIGHT-FAIL";
-    r.ok = false;
-    r.why = "missing veneers " + miss.join(",") + " -- the primitive is not what 14.04 expects";
-    return r;
+    return { preflight: "PREFLIGHT-1404", read_only: true, verdict: "PREFLIGHT-FAIL",
+      ok: false, why: "missing veneers " + miss.join(",") + " -- the primitive is not what 14.04 expects" };
   }
 
   /* ---- 2. open /dev/dmem0 ------------------------------------------- */
@@ -70,10 +75,8 @@
   for (var k = 0; k < ps.length; k++) PATH.u8[k] = ps.charCodeAt(k);
   var dfd = callAddr(WANT[5].addr, PATH.addr, 0, 0).i32 | 0;
   if (dfd < 0) {
-    r.verdict = "PREFLIGHT-FAIL";
-    r.ok = false;
-    r.why = "open /dev/dmem0 errno " + E();
-    return r;
+    return { preflight: "PREFLIGHT-1404", read_only: true, verdict: "PREFLIGHT-FAIL",
+      ok: false, why: "open /dev/dmem0 errno " + E() };
   }
   function closeDfd() { try { callAddr(WANT[6].addr, dfd); } catch (ignored) { } }
 
@@ -99,65 +102,83 @@
     var z = dq(a.lo, a.hi, (a.lo + 0x10000) >>> 0, a.hi, 0x10000);
     return (z.rc === 0) && (z.blk === J);
   }
-
-  /* ---- 3. free runs by bisection (same walk as stage 01) ------------ */
-  var runs = [], WL = [[0x000000, 0x040000]], guard = 0;
-  while (WL.length > 0 && guard < 300 && runs.length < 64) {
-    guard++;
-    var seg = WL.pop();
-    if (seg[1] - seg[0] < 1) continue;
-    var sA = paOf(seg[0]), eA = paOf(seg[1]);
-    var q0 = dq(sA.lo, sA.hi, eA.lo, eA.hi, 0x10000);
-    if (q0.rc !== 0 || q0.nblk === 0) continue;
-    if (q0.blk < seg[0] || (q0.blk + q0.nblk) > seg[1]) continue;
-    runs.push({ blk: h32(q0.blk), _lo: q0.blk, nblk: q0.nblk });
-    WL.push([seg[0], q0.blk]);
-    WL.push([q0.blk + q0.nblk, seg[1]]);
+  /* bisect [loBlk, hiBlk) into every free run the ioctl can see */
+  function bisectRuns(loBlk, hiBlk, maxIo, maxRuns) {
+    var out = [], WL = [[loBlk, hiBlk]], nIo = 0;
+    while (WL.length > 0 && nIo < maxIo && out.length < maxRuns) {
+      nIo++;
+      var seg = WL.pop();
+      if (seg[1] - seg[0] < 1) continue;
+      var sA = paOf(seg[0]), eA = paOf(seg[1]);
+      var q0 = dq(sA.lo, sA.hi, eA.lo, eA.hi, 0x10000);
+      if (q0.rc !== 0 || q0.nblk === 0) continue;
+      if (q0.blk < seg[0] || (q0.blk + q0.nblk) > seg[1]) continue;
+      out.push({ lo: q0.blk, n: q0.nblk, hi: q0.blk + q0.nblk - 1 });
+      WL.push([seg[0], q0.blk]);
+      WL.push([q0.blk + q0.nblk, seg[1]]);
+    }
+    out.sort(function (a, b) { return a.lo - b.lo; });
+    return { runs: out, ioctls: nIo };
   }
-  runs.sort(function (a, b) { return a._lo - b._lo; });
-  r.free_runs = [];
-  for (var ri = 0; ri < runs.length; ri++) r.free_runs.push(runs[ri].blk + "+" + runs[ri].nblk);
-  r.map_ioctls = guard;
+
+  /* ---- 3. low free runs (same walk as stage 01) --------------------- */
+  var low = bisectRuns(0x000000, 0x040000, 300, 64);
+  var runs = low.runs, guard = low.ioctls;
+  var runTxt = [];
+  for (var ri = 0; ri < runs.length; ri++) runTxt.push(h32(runs[ri].lo) + "+" + runs[ri].n);
   if (!runs.length) {
     closeDfd();
-    r.verdict = "NO-PLAN";
-    r.ok = false;
-    r.failed = ["no_free_dmem_run"];
-    r.why = "no free dmem run -- cold boot the PS4";
-    return r;
+    return { preflight: "PREFLIGHT-1404", read_only: true, verdict: "NO-PLAN", ok: false,
+      free_runs: [], failed: ["no_free_dmem_run"], why: "no free dmem run -- cold boot the PS4" };
   }
-  var R0 = runs[0]._lo, RN = runs[0].nblk;
+  var R0 = runs[0].lo, RN = runs[0].n;
   var RUNS = [];
-  for (var rr = 0; rr < runs.length; rr++) RUNS.push({ lo: runs[rr]._lo, n: runs[rr].nblk });
+  for (var rr = 0; rr < runs.length; rr++) RUNS.push({ lo: runs[rr].lo, n: runs[rr].n });
   function rFree(b, n) {
     for (var rj = 0; rj < RUNS.length; rj++)
       if (b >= RUNS[rj].lo && (b + n) <= (RUNS[rj].lo + RUNS[rj].n)) return true;
     return false;
   }
 
-  /* ---- 4. gate region + q window (same derivation as stage 01) ------ */
-  var NP = 1, IDX_W = 0x17BB, BIT_W = 0x3F, IDX_FB = 0x17BA, BIGVA = 0x8000000;
-  var GRUN = null, Q_LO = 0x41, Q_HI = 0x4B;
-  var _gq = dq(0x00000000, 0x26, 0x00000000, 0x50, 0x10000);
-  if (_gq.rc === 0) {
-    GRUN = { lo: _gq.blk, n: _gq.nblk, hi: (_gq.blk + _gq.nblk - 1) };
-    var _qh = (((GRUN.hi - 53) >>> 6) - 0x17BF);
-    var _ql = (((GRUN.lo - 1) >>> 6) - 0x17BF);
-    if (_ql > Q_LO) Q_LO = _ql;
-    Q_HI = (_qh > 0x7F) ? 0x7F : _qh;
+  /* ---- 4. EVERY gate-region free run (pa hi 0x26..0x50 = 0x60000..0x300000) */
+  var gate = bisectRuns(0x60000, 0x300000, 300, 64);
+  var GRUNS = gate.runs, gguard = gate.ioctls;
+  var gateTxt = [];
+  for (var gi0 = 0; gi0 < GRUNS.length; gi0++) gateTxt.push(h32(GRUNS[gi0].lo) + "+" + GRUNS[gi0].n);
+  function inGate(J) {
+    for (var gi = 0; gi < GRUNS.length; gi++)
+      if (J >= GRUNS[gi].lo && J <= GRUNS[gi].hi) return true;
+    return false;
   }
-  r.gate_region = GRUN === null
-    ? { measured: false, why: "query at pa hi 0x26 failed, historical 0x41..0x4B", errno: _gq.errno }
-    : { measured: true, first_free: h32(GRUN.lo), nblk: GRUN.n, last_free: h32(GRUN.hi),
-        Q_LO: h32(Q_LO), Q_HI: h32(Q_HI) };
-  r.q_window = h32(Q_LO) + ".." + h32(Q_HI);
+  var NP = 1, IDX_W = 0x17BB, BIT_W = 0x3F, IDX_FB = 0x17BA, BIGVA = 0x8000000;
+  var Q_LO = 0x41, Q_HI = 0x4B;
+  if (GRUNS.length) {
+    var qMin = -1, qMax = -1;
+    for (var qq = 0x41; qq <= 0x7F; qq++) {        // 0x7F: q>>6 must stay 1
+      var wLo = ((0x17BF + qq) * 64 + 1) >>> 0, wHi = ((0x17BF + qq) * 64 + 53) >>> 0;
+      for (var gi2 = 0; gi2 < GRUNS.length; gi2++) {
+        if (GRUNS[gi2].hi >= wLo && GRUNS[gi2].lo <= wHi) {
+          if (qMin < 0) qMin = qq;
+          qMax = qq; break;
+        }
+      }
+    }
+    if (qMin < 0) { Q_LO = 0x41; Q_HI = 0x40; }    // empty window
+    else { Q_LO = qMin; Q_HI = qMax; }
+  }
+  var qWinTxt = h32(Q_LO) + ".." + h32(Q_HI);
+  var gateRegion = GRUNS.length
+    ? { measured: true, n_runs: GRUNS.length, runs: gateTxt, ioctls: gguard,
+        Q_LO: h32(Q_LO), Q_HI: h32(Q_HI) }
+    : { measured: false, why: "no free run at pa hi 0x26..0x50, historical 0x41..0x4B", ioctls: gguard };
   if (Q_HI < Q_LO) {
     closeDfd();
-    r.verdict = "NO-PLAN";
-    r.ok = false;
-    r.failed = ["gate_region_empty"];
-    r.why = "gate region cannot host any q (" + r.q_window + ") -- cold boot the PS4";
-    return r;
+    return { preflight: "PREFLIGHT-1404", read_only: true, verdict: "NO-PLAN", ok: false,
+      free_runs: runTxt, gate_runs: gateTxt, q_window: qWinTxt, failed: ["gate_region_empty"],
+      gate_region: gateRegion,
+      why: "no gate-region free block matches any Jgate window for q 0x41..0x7F ("
+        + (gateTxt.length ? gateTxt.join(" ") : "no gate run") + ") -- cold boot the PS4; "
+        + "if this repeats on a cold boot, send this answer" };
   }
   var IDX_CEIL = 0x17BF + Q_HI, IDX_FLOOR = 0x17BF + Q_LO;
 
@@ -200,9 +221,9 @@
         if ((zc + 11) > (qc * 64 + 63)) break;
         if (zc < R0) continue;
         if (!rFree(zc, 12)) continue;
-        if (GRUN !== null) {
+        if (GRUNS.length) {
           var _jgc = (((0x17BF + qc) * 64) + ((zc + 1) & 63)) >>> 0;
-          if (_jgc < GRUN.lo || _jgc > GRUN.hi) continue;
+          if (!inGate(_jgc)) continue;
         }
         var PW_LO = Q_LO * 64, PW_HI = Q_HI * 64 + 63;
         var candRaw = [];
@@ -232,7 +253,6 @@
     }
     PLANTRY.push({ nsweep: NSWEEP, need: NEED, nord: NORD, fits: Z >= 0 });
   }
-  r.plan_tries = PLANTRY;
 
   /* ---- 6. live confirmations (same ioctl count as stage 01) --------- */
   var liveOK = Z >= 0;
@@ -253,7 +273,7 @@
       if (!((ORD0 + NEED) <= zc2 || ORD0 > (zc2 + 11))) continue;
       if (!rFree(zc2, 12)) continue;
       var jg2 = (idxA * 64 + ((zc2 + 1) & 63)) >>> 0;
-      if (GRUN !== null && (jg2 < GRUN.lo || jg2 > GRUN.hi)) continue;
+      if (GRUNS.length && !inGate(jg2)) continue;
       var gf2 = jFree(jg2);
       gateSearch.n_tried++;
       if (!gf2) continue;
@@ -269,7 +289,6 @@
       q = -1; Z = -1; ORD0 = -1; idxA = -1;
     }
   }
-  r.gate_search = gateSearch;
 
   /* ---- 8. the gate-block live check + the same assertion set ------- */
   var DESC_W = (0x10000000 | (IDX_W << 6) | BIT_W) >>> 0;
@@ -318,21 +337,37 @@
   for (var ai = 0; ai < ORDER.length; ai++) if (!A[ORDER[ai]]) failed.push(ORDER[ai]);
   closeDfd();
 
-  r.assertions = A;
-  r.failed = failed;
-  r.ok = failed.length === 0;
-  r.verdict = r.ok ? "PLAN-OK" : "NO-PLAN";
-  r.plan = r.ok ? {
+  var ok = failed.length === 0;
+  var plan = ok ? {
     q: h32(q), Z: h32(Z), idxA: h32(idxA), ORD0: h32(ORD0), NSWEEP: NSWEEP,
     NEED: NEED, NORD: NORD, KMAX: h32(KMAX_FORGE),
     gate_block: h32((idxA * 64 + ((Z + 1) & 63)) >>> 0)
   } : null;
-  r.why = r.ok
+  var why = ok
     ? "this boot's DMEM map can host the step-1 plan; safe to fire"
     : (Z < 0 && gateSearch.verdict
         ? gateSearch.verdict + " -- cold boot the PS4 and press JB once"
         : "no free window fits this boot's DMEM map -- the console was most likely "
           + "already used or jailbroken in this boot (one fire per boot). Fully power "
           + "off the PS4 (cold boot), wait 10 s, boot it, open this page and press JB once.");
-  return r;
+
+  /* Important keys FIRST: the page shows only the first ~1.4 KB of the answer. */
+  return {
+    preflight: "PREFLIGHT-1404",
+    read_only: true,
+    verdict: ok ? "PLAN-OK" : "NO-PLAN",
+    ok: ok,
+    free_runs: runTxt,
+    gate_runs: gateTxt,
+    q_window: qWinTxt,
+    failed: failed,
+    plan: plan,
+    why: why,
+    gate_search: gateSearch,
+    gate_region: gateRegion,
+    plan_tries: PLANTRY,
+    assertions: A,
+    map_ioctls: guard,
+    gate_ioctls: gguard
+  };
 })()

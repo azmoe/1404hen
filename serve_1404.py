@@ -241,7 +241,7 @@ def jb_thread(start=1):
             continue
         with JB_LOCK:
             JB["steps"].append({"n": n, "label": label, "ok": good,
-                                "gate": gate, "res": res[:700]})
+                                "gate": gate, "res": res[:2000]})
         feed_add("log", "JB%d-%s  %s  gate %r %s"
                  % (n, "OK" if good else "GATE-FAILED", label, gate,
                     "present" if good else "ABSENT"))
@@ -252,11 +252,13 @@ def jb_thread(start=1):
             lead = ""
             if n == 1:
                 if 'NO-PLAN' in full:
-                    lead = ("preflight: this boot's console cannot host the "
-                            "exploit plan (the DMEM map is fragmented - it was "
-                            "most likely already used or jailbroken in this "
-                            "boot). Nothing was fired. " + COLD_BOOT_HINT
-                            + " -- ")
+                    lead = ("preflight: this boot's DMEM map cannot host the "
+                            "exploit plan (read-only check, nothing was fired). "
+                            "If the console was already used or jailbroken "
+                            "earlier in this boot, cold boot it: "
+                            + COLD_BOOT_HINT + " If it still stops after a cold "
+                            "boot, send this console answer (free_runs / "
+                            "gate_runs / q_window / failed). -- ")
                 else:
                     lead = ("preflight could not run (read-only, nothing was "
                             "fired). -- ")

@@ -541,29 +541,65 @@
   // taken. So it is taken here, every run, and the window computed from it.
   // The structural floor stays 0x41 independently: idxA>>6 must be 0x60 or
   // the gate's own lvl1 write moves off A+0x10578.
-  var GRUN = null, Q_LO = 0x41, Q_HI = 0x4B;
-  var _gq = dq(0x00000000, 0x26, 0x00000000, 0x50, 0x10000);
-  if (_gq.rc === 0) {
-    GRUN = { lo: _gq.blk, n: _gq.nblk, hi: (_gq.blk + _gq.nblk - 1) };
-    var _qh = (((GRUN.hi - 53) >>> 6) - 0x17BF);     // worst-case bit 53
-    var _ql = (((GRUN.lo - 1) >>> 6) - 0x17BF);      // best-case bit 1
-    if (_ql > Q_LO) Q_LO = _ql;
-    Q_HI = (_qh > 0x7F) ? 0x7F : _qh;                // 0x7F: q>>6 must stay 1
+  // ===== EVERY FREE RUN OF THE GATE REGION, NOT JUST THE LARGEST =========
+  // 0xC0208016 answers with the LARGEST free run of a range only. Reading
+  // ONE run (pa hi 0x26..0x50) and deriving Q_LO..Q_HI from it failed on a
+  // PS4 Pro (CUH-7200, 14.04): its low map was ["0x43+29","0x1ae0+2656"] and
+  // the gate region's largest run stayed 0x60000+704, so Q_HI came out 0x4B
+  // while its only usable Z qword (0x1AE0, q=0x6B) needs a gate block at
+  // 0x60A81..0x60AB5 -- outside the one run that was seen. The region is now
+  // BISECTED like the low map, every run is kept, and a q is feasible when
+  // its Jgate window [idxA*64+1, idxA*64+53] touches ANY of them. Membership
+  // is still confirmed live by jFree() in the gate search below.
+  var GRUNS = [], _gguard = 0, _GWL = [[0x60000, 0x300000]];   // pa hi 0x26..0x50
+  while (_GWL.length > 0 && _gguard < 300 && GRUNS.length < 64) {
+    _gguard++;
+    var _gseg = _GWL.pop();
+    if (_gseg[1] - _gseg[0] < 1) continue;
+    var _gsA = paOf(_gseg[0]), _geA = paOf(_gseg[1]);
+    var _gq = dq(_gsA.lo, _gsA.hi, _geA.lo, _geA.hi, 0x10000);
+    if (_gq.rc !== 0 || _gq.nblk === 0) continue;
+    if (_gq.blk < _gseg[0] || (_gq.blk + _gq.nblk) > _gseg[1]) continue;
+    GRUNS.push({ lo: _gq.blk, n: _gq.nblk, hi: (_gq.blk + _gq.nblk - 1) });
+    _GWL.push([_gseg[0], _gq.blk]);
+    _GWL.push([_gq.blk + _gq.nblk, _gseg[1]]);
   }
-  r.E_gate_region = GRUN === null
-    ? { measured: false, why: "query at pa hi 0x26 failed, falling back to "
-        + "the historical 0x41..0x4B", errno: _gq.errno }
-    : { measured: true, first_free: h32(GRUN.lo), nblk: GRUN.n,
-        last_free: h32(GRUN.hi), mib: Math.floor(GRUN.n / 16),
+  GRUNS.sort(function (a, b) { return a.lo - b.lo; });
+  function inGate(J) {
+    for (var _gi = 0; _gi < GRUNS.length; _gi++)
+      if (J >= GRUNS[_gi].lo && J <= GRUNS[_gi].hi) return true;
+    return false;
+  }
+  var Q_LO = 0x41, Q_HI = 0x4B;
+  if (GRUNS.length) {
+    var _qMin = -1, _qMax = -1;
+    for (var _qq = 0x41; _qq <= 0x7F; _qq++) {       // 0x7F: q>>6 must stay 1
+      var _wLo = ((0x17BF + _qq) * 64 + 1) >>> 0, _wHi = ((0x17BF + _qq) * 64 + 53) >>> 0;
+      for (var _gi2 = 0; _gi2 < GRUNS.length; _gi2++) {
+        if (GRUNS[_gi2].hi >= _wLo && GRUNS[_gi2].lo <= _wHi) {
+          if (_qMin < 0) _qMin = _qq;
+          _qMax = _qq; break;
+        }
+      }
+    }
+    if (_qMin < 0) { Q_LO = 0x41; Q_HI = 0x40; }     // empty window
+    else { Q_LO = _qMin; Q_HI = _qMax; }
+  }
+  var _grTxt = [];
+  for (var _gri = 0; _gri < GRUNS.length; _gri++)
+    _grTxt.push(h32(GRUNS[_gri].lo) + "+" + GRUNS[_gri].n);
+  r.E_gate_region = GRUNS.length
+    ? { measured: true, n_runs: GRUNS.length, runs: _grTxt, ioctls: _gguard,
         Q_LO: h32(Q_LO), Q_HI: h32(Q_HI),
-        Jg_lo: h32(((0x17BF + Q_LO) * 64 + 1) >>> 0),
-        Jg_hi: h32(((0x17BF + Q_HI) * 64 + 53) >>> 0),
-        prime_window: h32(Q_LO * 64) + ".." + h32(Q_HI * 64 + 63),
-        note: "Jg = (0x17BF+q)*64 + bo + 1, bo in 0..52" };
-  CK("GATE-REGION", GRUN === null ? "NOT MEASURED, using 0x41..0x4b"
-     : ("free " + h32(GRUN.lo) + ".." + h32(GRUN.hi) + " (" + GRUN.n
-        + " blocks) => q " + h32(Q_LO) + ".." + h32(Q_HI)
-        + ", prime must be in " + h32(Q_LO * 64) + ".." + h32(Q_HI * 64 + 63)));
+        Jg_lo: Q_HI >= Q_LO ? h32(((0x17BF + Q_LO) * 64 + 1) >>> 0) : null,
+        Jg_hi: Q_HI >= Q_LO ? h32(((0x17BF + Q_HI) * 64 + 53) >>> 0) : null,
+        prime_window: Q_HI >= Q_LO ? (h32(Q_LO * 64) + ".." + h32(Q_HI * 64 + 63)) : null,
+        note: "every free run of pa hi 0x26..0x50 by bisection; Jg = (0x17BF+q)*64 + bo + 1, bo in 0..52" }
+    : { measured: false, why: "no free run at pa hi 0x26..0x50, falling back to "
+        + "the historical 0x41..0x4B", ioctls: _gguard };
+  CK("GATE-REGION", GRUNS.length === 0 ? "NOT MEASURED, using 0x41..0x4b"
+     : (GRUNS.length + " run(s) " + _grTxt.join(" ") + " => q " + h32(Q_LO) + ".." + h32(Q_HI)
+        + (Q_HI >= Q_LO ? (", prime must be in " + h32(Q_LO * 64) + ".." + h32(Q_HI * 64 + 63)) : "")));
   if (Q_HI < Q_LO) { CK("HALT", "gate region cannot host any q");
     callAddr(WANT[6].addr, dfd);
     r.HALTED = "gate region cannot host any q -- NOTHING fired"; return r; }
@@ -708,9 +744,9 @@
         // map showed why it matters: q = 0x41 with bo = 0 puts Jg at 0x60001
         // and the measured free run starts at 0x60002, so the obvious plan is
         // one block short and would have burned the reboot on f7_any_gate.
-        if (GRUN !== null) {
+        if (GRUNS.length) {
           var _jgc = (((0x17BF + qc) * 64) + ((zc + 1) & 63)) >>> 0;
-          if (_jgc < GRUN.lo || _jgc > GRUN.hi) continue;
+          if (!inGate(_jgc)) continue;
         }
         // ⭐ PROTECT THE PRIME WINDOW. Q_LO*64..Q_HI*64+63 is the ONLY place a
         // prime can live, it is ~700 blocks wide, and a fire needs 12 of them --
@@ -803,7 +839,7 @@
       if (!((ORD0 + NEED) <= zc2 || ORD0 > (zc2 + 11))) continue; // no overlap
       if (!rFree(zc2, 12)) continue;
       var jg2 = (idxA * 64 + ((zc2 + 1) & 63)) >>> 0;
-      if (GRUN !== null && (jg2 < GRUN.lo || jg2 > GRUN.hi)) continue;
+      if (GRUNS.length && !inGate(jg2)) continue;
       var gf2 = jFree(jg2);
       r.E_gate_search.n_tried++;
       if (r.E_gate_search.tried.length < 64)

@@ -43,16 +43,32 @@ What the branch changes:
 
 - **`stages/00_preflight.js`** (new, step 1/8, gate `PLAN-OK`): a read-only
   stage that runs the *same* planner search as `stages/01_fire_bh.js` - veneer
-  scan, `/dev/dmem0` open, bisection of the free runs, gate-region measurement,
+  scan, `/dev/dmem0` open, bisection of the free runs, gate-region bisection,
   the four sweep plans and the (q, bit-offset, ORD0) + gate-block search with
   the same live `jFree()` checks - and returns `PLAN-OK` / `NO-PLAN` /
-  `PREFLIGHT-FAIL` with the failing assertion names and the free-run list. It
-  only ever issues the free-run query ioctl (`0xC0208016`): no pool, no import,
-  no mmap, no write.
+  `PREFLIGHT-FAIL` with `free_runs`, `gate_runs`, `q_window`, the failing
+  assertion names and the plan. It only ever issues the free-run query ioctl
+  (`0xC0208016`): no pool, no import, no mmap, no write.
+- **PS4 Pro (CUH-7200, 14.04) planner widening.** A cold-booted Pro's live
+  preflight answer showed `free_runs: ["0x43+29","0x1ae0+2656"]` with the gate
+  region's largest run `0x60000+704`. The old planner read ONE gate run and
+  derived `Q_HI=0x4B`, so it only looked for Z in blocks `0x1040..0x12FF` -
+  which the Pro has none of - and answered `NO-PLAN`. Its only usable Z qword
+  is `0x1AE0` (q=0x6B), whose gate block is `0x60A81..0x60AB5`, outside the one
+  run the query returned. Both `stages/00_preflight.js` and
+  `stages/01_fire_bh.js` now **bisect the whole gate region (pa hi
+  0x26..0x50) into every free run** and accept q in the full structural window
+  `0x41..0x7F` whenever its Jgate window `[idxA*64+1, idxA*64+53]` touches any
+  gate run (membership is still confirmed live by `jFree()`). On the Pro's low
+  map that yields `q=0x6b Z=0x1ae0 ORD0=0x23e7 NEED=345` as soon as a gate run
+  covers `0x60A81..0x60AB5`.
 - If the map cannot host the plan, the run stops at **step 1** with
-  `preflight: this boot's console cannot host the exploit plan ... Nothing was
-  fired. Fully power off the PS4 (cold boot ...), wait 10 s, boot it, open this
-  page and press JB once.` Stage 01 is never sent.
+  `preflight: this boot's DMEM map cannot host the exploit plan (read-only
+  check, nothing was fired). If the console was already used or jailbroken
+  earlier in this boot, cold boot it: Fully power off the PS4 ... If it still
+  stops after a cold boot, send this console answer (free_runs / gate_runs /
+  q_window / failed).` Stage 01 is never sent. The page shows the first ~1.4 KB
+  of the console answer under `console answer:`.
 - If stage 01 still halts with `NOTHING fired`, the runner retries it up to
   **2 times** (nothing was written, so a retry is safe) and then reports
   `step 2 halted BEFORE firing (nothing was written; the console is unchanged)
@@ -64,8 +80,10 @@ What the branch changes:
   4 commands sent), forced safe-exit gate failure at step 3 (3 commands sent).
 - `tools/preflight-sim.mjs` runs the preflight against a simulated DMEM device
   (fresh boot, the measured 4-run map, the held-region map -> `PLAN-OK`; heavy
-  fragmentation, failed gate query, no free runs -> `NO-PLAN`) and checks that
-  it opens/closes `/dev/dmem0` once and only issues ioctl `0xC0208016`.
+  fragmentation, failed gate query, no free runs -> `NO-PLAN`; PS4 Pro low map
+  with a gate run covering q=0x6B -> `PLAN-OK` q=0x6b Z=0x1ae0; the same low
+  map with only the 0x60000+704 gate run -> `NO-PLAN`) and checks that it
+  opens/closes `/dev/dmem0` once and only issues ioctl `0xC0208016` (9/9).
 
 Publishing the branch as its own Pages site (`azmoe/1404hen-fix`, default
 branch `main`, Pages: `main` / `/`):
@@ -76,7 +94,7 @@ branch `main`, Pages: `main` / `/`):
     git push https://github.com/azmoe/1404hen-fix.git fix/step1-preflight:main
 
 The page is then at `https://azmoe.github.io/1404hen-fix/` and shows its own
-build id (e.g. `build fw1404-9da55e099340`). Because the site root is
+build id (currently `build fw1404-07bcd7568092`). Because the site root is
 `/<repo>/`, every path in the page stays relative, so the same tree works under
 either repo name.
 

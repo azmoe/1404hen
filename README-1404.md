@@ -60,7 +60,10 @@ TV the message is cryptic and the only cure is a full power-off.
 - scans the libkernel veneers for open(5) / close(6) / ioctl(54);
 - opens `/dev/dmem0` and enumerates the free runs by bisection
   (`0xC0208016` returns the LARGEST free run in a range);
-- measures the gate region (pa hi `0x26..0x50`), derives `Q_LO..Q_HI`;
+- bisects the gate region (pa hi `0x26..0x50`) into **every** free run (not
+  just the largest one the ioctl returns) and derives `Q_LO..Q_HI` over the
+  full structural window `0x41..0x7F`: a q is feasible when its Jgate window
+  `[idxA*64+1, idxA*64+53]` touches any gate run;
 - walks the four sweep plans and the `(q, bit-offset, ORD0)` + gate-block
   search exactly as stage 01 does, including its live `jFree()` checks;
 - closes `/dev/dmem0` and answers `PLAN-OK`, `NO-PLAN` (with the failing
@@ -75,9 +78,28 @@ stage 01 is never sent. If stage 01 still halts with `NOTHING fired`, the
 runner retries it up to 2 times (nothing was written) and then reports the same
 cold-boot instruction.
 
+### PS4 Pro (CUH-7200, 14.04) cold-boot answer
+
+The first live preflight on a cold-booted PS4 Pro answered `NO-PLAN`:
+
+    free_runs: ["0x43+29", "0x1ae0+2656"]
+    gate_region: first_free 0x60000, nblk 704, last_free 0x602bf, Q_LO 0x41, Q_HI 0x4b
+    plan_tries: 256/345, 128/215, 64/150, 32/118 all fits:false
+
+The Pro's low free map has nothing in `0x1040..0x12FF` (the window the old
+`Q_HI=0x4B` allowed); its only usable Z qword is `0x1AE0` (q=0x6B). That q
+needs a gate block at `0x60A81..0x60AB5`, which lies outside the single gate
+run `0x60000+704` the query returned - other free runs in the gate region were
+never enumerated. So the planner in both `stages/00_preflight.js` and
+`stages/01_fire_bh.js` now bisects the whole gate region into every free run
+and accepts q in `0x41..0x7F` when its Jgate window touches any gate run
+(live `jFree()` still confirms). On the Pro's low map the plan becomes
+`q=0x6b Z=0x1ae0 ORD0=0x23e7 NEED=345` as soon as such a gate run exists; the
+simulator (`tools/preflight-sim.mjs`, 9/9) covers both outcomes.
+
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
-`main`, Pages: `main` / `/`). Its build id is `fw1404-9da55e099340`.
+`main`, Pages: `main` / `/`). Its build id is `fw1404-07bcd7568092`.
 
 ## Why it is wired through the server and not into the bootstrap
 
@@ -129,8 +151,8 @@ and `blockpool_create` (`82628050`), not assumed.
 | `int64.js` | 2787 | `a79a3334a3f2c75b` | verbatim |
 | `mem.js` | 28202 | `4a1b688e8061372b` | verbatim |
 | `rpc_worker.js` | 6534 | `b3b0e3ee54284764` | verbatim |
-| `stages/00_preflight.js` | 15031 | `9633de86d013f417` | new; read-only planner check (step 1/8), same search as stage 01, gate `PLAN-OK` |
-| `stages/01_fire_bh.js` | 236374 | `5c4dd0da8bebb05a` | fire BH, as it ran (step 2/8) |
+| `stages/00_preflight.js` | (branch) | see `cache.appcache` | new; read-only planner check (step 1/8), same search as stage 01 (gate region fully bisected, q 0x41..0x7F), gate `PLAN-OK` |
+| `stages/01_fire_bh.js` | (branch) | see `cache.appcache` | fire BH, as it ran; planner widened: every gate-region free run, q 0x41..0x7F (rest of the file unchanged) |
 | `stages/02_hen_def.js` | 13816 | `204a2edf88861d86` | the H4 loader, GoldHEN v2.4b19 only (14 measured gates) |
 | `patches/hen_1404_v2.bin` | 574464 | `15bcd0bb546e2164` | the HEN 2.2.0 blob; kept from upstream, no longer loaded or cached |
 | `patches/goldhen_1404.bin` | 324984 | `7d5985ae6ffd22d6` | GoldHEN v2.4b19 `goldhen.bin` by SiSTRo, verbatim; 14.04 dispatch arms at 0x21b2 / 0x24a5; completed the 7-step run on 14.04 hardware on 2026-12-17 |
@@ -175,9 +197,17 @@ The blob's full sha256 is
   refusal, preflight NO-PLAN stop at step 1, stage-01 NOTHING-fired halt with
   2 retries, forced gate failure at step 3.
 - The preflight's planner port is verified against a simulated DMEM device
-  (fresh boot, the measured 4-run map, the held-region map -> `PLAN-OK`;
-  heavy fragmentation, no free runs, failed gate query -> `NO-PLAN`) and
-  syntax-checked, but has not been exercised on a PS4 yet.
+  (fresh boot, the measured 4-run map, the held-region map, and the PS4 Pro
+  low map with a gate run covering q=0x6B -> `PLAN-OK`; heavy fragmentation,
+  no free runs, failed gate query, the Pro low map without such a gate run ->
+  `NO-PLAN`) and syntax-checked; on hardware it has been run on a cold-booted
+  PS4 Pro (which answered `NO-PLAN` with the old single-run gate window), not
+  yet with the widened planner.
 - The seven execution commands are the ones that succeeded in the 2026-12-05
   session; step 3's gate is `"safe":true` (hardware answer `{"safe":true,
   "verdict":"NO-WINDOW"}`).
+- PS4 Pro CUH-7200 / 14.04: a cold boot returned `NO-PLAN` with
+  `free_runs ["0x43+29","0x1ae0+2656"]`. The planner widening above is tested
+  on the simulator and on that low map, but the Pro has not yet re-run the
+  widened build; whether its gate region has free blocks at `0x60A81..0x60FF5`
+  is what the next Pro run will show (`gate_runs` in the preflight answer).
