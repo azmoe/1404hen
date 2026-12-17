@@ -72,7 +72,7 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-57dc351a0a36"></script>
+<script src="./host.js?v=fw1404-e0f21203685e"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
@@ -86,7 +86,7 @@
     <pre id="diag"></pre>
     <div id="buildmsg"></div>
     <button id="updbtn" type="button">UPDATE / CLEAR CACHE</button>
-    <div id="note">FW 14.04 only / one press per boot / memory-only until reboot</div>
+    <div id="note">FW 14.04 only / one press per boot / memory-only until reboot / fork by azmoe (github.com/azmoe/1404hen-fix)</div>
   </section>
 </main>
 
@@ -217,7 +217,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-57dc351a0a36"; // @bump-build
+  var BUILD = "fw1404-e0f21203685e"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -321,7 +321,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-57dc351a0a36";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-e0f21203685e";document.body.appendChild(m);
 })();
 </script>
 <script>

@@ -136,7 +136,7 @@ success) can help by sending the preflight answer (`free_runs` / `gate_runs`).
 
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
-`main`, Pages: `main` / `/`). Its build id is `fw1404-57dc351a0a36`.
+`main`, Pages: `main` / `/`). Its build id is `fw1404-e0f21203685e`.
 
 ## Why it is wired through the server and not into the bootstrap
 

@@ -107,7 +107,7 @@ branch `main`, Pages: `main` / `/`):
     git push https://github.com/azmoe/1404hen-fix.git fix/step1-preflight:main
 
 The page is then at `https://azmoe.github.io/1404hen-fix/` and shows its own
-build id (currently `build fw1404-57dc351a0a36`). Because the site root is
+build id (currently `build fw1404-e0f21203685e`). Because the site root is
 `/<repo>/`, every path in the page stays relative, so the same tree works under
 either repo name.
 
@@ -329,6 +329,15 @@ routes are answered in-page and never reach the Python server.
 
 ## Credits
 
+- **azmoe** - fork maintainer: [github.com/azmoe/1404hen](https://github.com/azmoe/1404hen)
+  and [github.com/azmoe/1404hen-fix](https://github.com/azmoe/1404hen-fix) - static
+  GitHub Pages port (in-page host, AppCache/SW cache, build stamp + UPDATE /
+  CLEAR CACHE), step-2 safe-exit gate fix, step 1/8 read-only preflight
+  (`PLAN-OK` / `NO-PLAN`) + stage-01 NOTHING-fired retries, GoldHEN v2.4b19
+  integration (hardware-verified), card UI + full-screen STOP view, and the
+  PS4 Pro (CUH-7200 / CUH-7116B, 14.04) DMEM map measurements.
+- **saudid0s** - [github.com/saudid0s/1404hen](https://github.com/saudid0s/1404hen) -
+  the original 14.04 chain this fork is built on.
 - **Mansour** - [x.com/iiMansourrr](https://x.com/iiMansourrr), `mansourr_`
 - **SiSTRo** - [ko-fi.com/sistro/shop](https://ko-fi.com/sistro/shop)
 - **GoldHEN** - [github.com/GoldHEN](https://github.com/GoldHEN/)
