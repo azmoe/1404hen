@@ -110,12 +110,17 @@ untouched. One thing left to try on the Pro: set Video Output Resolution to
 in use at cold boot vs ~58 MiB on the base console), cold boot and re-run; the
 answer's `free_runs` / `gate_runs` show whether that frees the needed blocks.
 If it does not, the Pro needs a re-derived heap geometry, not a planner tweak.
-Two cheap map-shaping experiments are provided for the Pro owner, both run
-after a cold boot with the same URL rules: video output **1080p** (and
-HDR / Deep Color Output off), and **`lite.html`** (same runner, minimal styling
-- no gradients, shadows or animations - so the browser compositor's GPU
-footprint is smaller). Either way the preflight answer's `free_runs` and
-`gate_runs` say whether the boot DMEM map moved.
+Two cheap map-shaping experiments were tried on the Pro, both after a cold
+boot with the same URL rules: video output **1080p** (HDR / Deep Color Output
+off) and **`lite.html`** (same runner, minimal styling - no gradients, shadows
+or animations - so the browser compositor's GPU footprint is smaller).
+Result for 1080p (build `fw1404-1564a0b78fe4`): the preflight answer is
+byte-for-byte the same map (`free_runs ["0x43+29","0x1ae0+2656"]`,
+`gate_runs ["0x60000+704"]`, `q_window "0x41..0x4b"`, same `failed`), so the
+Pro's used DMEM is not display-resolution dependent. `lite.html` is the last
+cheap test; if it also leaves the map unchanged, this chain cannot be planned
+on a CUH-7200 / 14.04 boot and a Pro-specific heap geometry would have to be
+re-derived on Pro hardware.
 
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
@@ -226,9 +231,11 @@ The blob's full sha256 is
 - The seven execution commands are the ones that succeeded in the 2026-12-05
   session; step 3's gate is `"safe":true` (hardware answer `{"safe":true,
   "verdict":"NO-WINDOW"}`).
-- PS4 Pro CUH-7200 / 14.04: two cold-boot preflights (old single-run gate
-  window, then the widened planner) both answered `NO-PLAN`; the second one
-  showed `gate_runs ["0x60000+704"]` only, so the Pro's boot DMEM map has no
-  free gate block for q 0x6B..0x7F and no free low blocks for q 0x41..0x4B.
-  Not yet tried on a Pro: video output 1080p (less DMEM in use) or a
-  re-derived geometry. Nothing was fired on the Pro in either run.
+- PS4 Pro CUH-7200 / 14.04: three cold-boot preflights (old single-run gate
+  window, widened planner, widened planner at 1080p output) all answered
+  `NO-PLAN` with the identical map: `free_runs ["0x43+29","0x1ae0+2656"]`,
+  `gate_runs ["0x60000+704"]`, `q_window "0x41..0x4b"`. The Pro's boot DMEM
+  map has no free gate block for q 0x6B..0x7F and no free low blocks for
+  q 0x41..0x4B; 1080p did not move it. `lite.html` is the remaining cheap
+  test; otherwise a Pro-specific heap geometry is needed. Nothing was fired on
+  the Pro in any run.
