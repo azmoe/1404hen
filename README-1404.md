@@ -112,19 +112,20 @@ answer's `free_runs` / `gate_runs` show whether that frees the needed blocks.
 If it does not, the Pro needs a re-derived heap geometry, not a planner tweak.
 Two cheap map-shaping experiments were tried on the Pro, both after a cold
 boot with the same URL rules: video output **1080p** (HDR / Deep Color Output
-off) and **`lite.html`** (same runner, minimal styling - no gradients, shadows
-or animations - so the browser compositor's GPU footprint is smaller).
+off) and minimal styling on the main page (`index.html` = `h.html` =
+`lite.html`, no gradients, shadows or animations, so the browser compositor's
+GPU footprint is as small as possible).
 Result for 1080p (build `fw1404-1564a0b78fe4`): the preflight answer is
 byte-for-byte the same map (`free_runs ["0x43+29","0x1ae0+2656"]`,
 `gate_runs ["0x60000+704"]`, `q_window "0x41..0x4b"`, same `failed`), so the
-Pro's used DMEM is not display-resolution dependent. `lite.html` is the last
+Pro's used DMEM is not display-resolution dependent. The minimal-styling page is the last
 cheap test; if it also leaves the map unchanged, this chain cannot be planned
 on a CUH-7200 / 14.04 boot and a Pro-specific heap geometry would have to be
 re-derived on Pro hardware.
 
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
-`main`, Pages: `main` / `/`). Its build id is `fw1404-1564a0b78fe4`.
+`main`, Pages: `main` / `/`). Its build id is `fw1404-57dc351a0a36`.
 
 ## Why it is wired through the server and not into the bootstrap
 
