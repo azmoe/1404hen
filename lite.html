@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FW 14.04</title>
 <style>
-/* lite.html - the same page and the same 8-step runner with the minimal
-   styling on purpose: solid black, no gradients, no shadows, no pulse
-   animation. On a PS4 Pro the browser compositor's GPU (DMEM) footprint is
-   much larger at 4K; a lighter page is one of the cheap experiments to see
-   whether the boot DMEM map frees blocks the preflight needs. */
+/* index.html = h.html = lite.html: the page and the 8-step runner with the
+   minimal styling on purpose - solid black, no gradients, no shadows, no
+   pulse animation. On a PS4 Pro the browser compositor's GPU (DMEM) footprint
+   is much larger; a lighter page keeps that footprint as small as possible so
+   the boot DMEM map has the best chance of fitting the preflight plan.
+   All three file names hold the same bytes so any old link still works. */
   *{-webkit-box-sizing:border-box;box-sizing:border-box}
   html,body{margin:0;height:100%;background:#000;color:#fff;
     font:18px/1.4 Arial,Helvetica,sans-serif;-webkit-user-select:none;user-select:none}
@@ -71,7 +72,7 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-5ec022514db8"></script>
+<script src="./host.js?v=fw1404-57dc351a0a36"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
@@ -216,7 +217,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-5ec022514db8"; // @bump-build
+  var BUILD = "fw1404-57dc351a0a36"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -320,7 +321,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-5ec022514db8";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-57dc351a0a36";document.body.appendChild(m);
 })();
 </script>
 <script>

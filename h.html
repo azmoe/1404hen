@@ -5,92 +5,50 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FW 14.04</title>
 <style>
+/* index.html = h.html = lite.html: the page and the 8-step runner with the
+   minimal styling on purpose - solid black, no gradients, no shadows, no
+   pulse animation. On a PS4 Pro the browser compositor's GPU (DMEM) footprint
+   is much larger; a lighter page keeps that footprint as small as possible so
+   the boot DMEM map has the best chance of fitting the preflight plan.
+   All three file names hold the same bytes so any old link still works. */
   *{-webkit-box-sizing:border-box;box-sizing:border-box}
-  html,body{margin:0;height:100%}
-  body{background:#070b10;
-    background-image:-webkit-radial-gradient(50% 0%,circle,#152631 0%,#0a1219 45%,#070b10 100%);
-    background-image:radial-gradient(circle at 50% 0%,#152631 0%,#0a1219 45%,#070b10 100%);
-    color:#e8f1f7;font:16px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;
-    -webkit-user-select:none;user-select:none;-webkit-font-smoothing:antialiased}
+  html,body{margin:0;height:100%;background:#000;color:#fff;
+    font:18px/1.4 Arial,Helvetica,sans-serif;-webkit-user-select:none;user-select:none}
   #state,#out{display:none!important}
   main{height:100%;display:-webkit-box;display:-webkit-flex;display:flex;
     -webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;
     -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
-    -webkit-box-align:center;-webkit-align-items:center;align-items:center;
-    padding:24px 16px}
-  #card{position:relative;width:100%;max-width:560px;padding:40px 40px 30px;
-    border:1px solid #1d2d38;border-radius:22px;background:#0d161e;
-    background-image:-webkit-linear-gradient(top,#111d26 0%,#0b131a 100%);
-    background-image:linear-gradient(180deg,#111d26 0%,#0b131a 100%);
-    -webkit-box-shadow:0 28px 70px rgba(0,0,0,.6);box-shadow:0 28px 70px rgba(0,0,0,.6);
-    text-align:center;overflow:hidden}
-  #card:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:#65e6b3;
-    background-image:-webkit-linear-gradient(left,#38bdf8 0%,#65e6b3 55%,#a7f3d0 100%);
-    background-image:linear-gradient(90deg,#38bdf8 0%,#65e6b3 55%,#a7f3d0 100%)}
-  #tag{display:inline-block;margin:2px 0 14px;padding:4px 12px;border:1px solid #24414f;
-    border-radius:999px;color:#7fdcc2;font:12px/1.4 "Courier New",monospace;
-    letter-spacing:2px;text-transform:uppercase;background:rgba(101,230,179,.06)}
-  h1{margin:0;font-size:46px;line-height:1.1;letter-spacing:2px;font-weight:800;color:#f2f8fc}
-  #sub{margin:10px 0 0;color:#a7bccd;font:13px/1.5 "Courier New",monospace;letter-spacing:1px}
-  #gobtn{display:block;width:100%;margin:20px 0 0;padding:30px 12px;
-    border:1px solid #2f6f5d;border-radius:16px;background:#0c1b1a;
-    background-image:-webkit-linear-gradient(top,#112824 0%,#0b1a18 100%);
-    background-image:linear-gradient(180deg,#112824 0%,#0b1a18 100%);
-    color:#65e6b3;font:800 50px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;
-    letter-spacing:8px;cursor:pointer;outline:none;
-    -webkit-transition:all .25s;transition:all .25s}
-  #gobtn:focus{outline:3px solid #65e6b3;outline-offset:2px}
-  #gobtn[disabled]{padding:26px 12px;color:#6a7b8a;border-color:#22303a;background:#0b141b;
-    background-image:none;font-size:30px;letter-spacing:5px;cursor:default}
-  #gobtn:not([disabled]){-webkit-animation:pulse 2.2s ease-in-out infinite;
-    animation:pulse 2.2s ease-in-out infinite}
-  @-webkit-keyframes pulse{0%,100%{-webkit-box-shadow:0 0 24px rgba(101,230,179,.10)}
-    50%{-webkit-box-shadow:0 0 0 6px rgba(101,230,179,.05),0 0 34px rgba(101,230,179,.30)}}
-  @keyframes pulse{0%,100%{box-shadow:0 0 24px rgba(101,230,179,.10)}
-    50%{box-shadow:0 0 0 6px rgba(101,230,179,.05),0 0 34px rgba(101,230,179,.30)}}
-  #gobtn.run{padding:26px 12px;color:#8ee9c8;border-color:#2f6f5d;background-image:none;
-    background:#0c1b1a;font-size:30px;letter-spacing:2px;
-    -webkit-animation:pulse 1.4s ease-in-out infinite;animation:pulse 1.4s ease-in-out infinite}
-  #gobtn.done{color:#7df0a6;border-color:#2f8151;background-image:none;background:#0e1f16;
-    -webkit-animation:none;animation:none}
-  #gobtn.bad{color:#ff8b83;border-color:#7a3834;background-image:none;background:#1d1111;
-    -webkit-animation:none;animation:none}
-  #rail{width:100%;height:8px;margin:20px 0 0;background:#0b141b;border:1px solid #1a2832;
-    border-radius:999px;overflow:hidden}
-  #fill{height:100%;width:0;background:#65e6b3;
-    background-image:-webkit-linear-gradient(left,#38bdf8,#65e6b3);
-    background-image:linear-gradient(90deg,#38bdf8,#65e6b3);
-    -webkit-transition:width .3s;transition:width .3s}
-  #fill.done{background:#62e28e;background-image:none}
-  #fill.bad{background:#ff756d;background-image:none}
-  #gostat{margin-top:16px;min-height:22px;color:#8ea4b6;
-    font:15px/1.5 "Courier New",monospace;letter-spacing:.5px;direction:ltr;
-    text-align:center;word-break:break-word}
-  #gostat.ok{color:#62e28e}
-  #gostat.bad{color:#ff9a92;text-align:left;padding:11px 14px;border:1px solid #3a2220;
-    border-radius:12px;background:rgba(255,117,109,.06);font-size:13px}
-  #diag{display:none;width:100%;max-height:30vh;overflow:auto;margin:14px 0 0;
-    padding:12px 14px;border:1px solid #22323e;border-radius:12px;background:#070d12;
-    color:#c6d4e0;font:13px/1.5 "Courier New",monospace;text-align:left;
-    white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text;
-    direction:ltr}
-  #buildmsg{margin-top:20px;min-height:16px;color:#7e93a5;
-    font:12px/1.5 "Courier New",monospace;letter-spacing:.5px;text-align:center;direction:ltr}
-  #updbtn{display:inline-block;margin:10px auto 0;padding:11px 22px;border:1px solid #2b3f4d;
-    border-radius:999px;background:transparent;color:#a7bccd;
-    font:12px/1.2 "Courier New",monospace;letter-spacing:1.5px;cursor:pointer;outline:none;
-    -webkit-transition:all .2s;transition:all .2s}
-  #updbtn:focus,#updbtn:active{border-color:#3c8d7a;color:#a7f3d0}
-  #note{margin:16px 0 0;color:#6e8496;font:11px/1.6 "Courier New",monospace;
-    letter-spacing:.5px;text-align:center}
-  @media (max-width:520px){
-    #card{padding:26px 20px 20px;border-radius:18px}
-    h1{font-size:34px}
-    #gobtn{font-size:36px;padding:24px 10px}
-    #gobtn[disabled]{font-size:24px;padding:18px 10px}
-    #gobtn.run{font-size:22px;padding:20px 10px;letter-spacing:1px}
-    #gostat.bad{font-size:12px}
-  }
+    -webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:16px}
+  #card{width:100%;max-width:560px;padding:16px;text-align:center}
+  #tag{color:#888;font:12px/1.4 monospace;letter-spacing:2px}
+  h1{margin:6px 0 0;font-size:36px;line-height:1.1;color:#fff}
+  #sub{margin:8px 0 0;color:#aaa;font:13px/1.4 monospace}
+  #gobtn{display:block;width:100%;margin:16px 0 0;padding:26px 10px;
+    border:2px solid #0f0;background:#000;color:#0f0;
+    font:bold 40px/1 Arial,Helvetica,sans-serif;letter-spacing:4px;cursor:pointer;outline:none}
+  #gobtn:focus{outline:2px solid #fff}
+  #gobtn[disabled]{color:#777;border-color:#444;font-size:26px}
+  #gobtn.run{color:#0f0;border-color:#0f0;font-size:24px;letter-spacing:1px}
+  #gobtn.done{color:#0f0;border-color:#0f0}
+  #gobtn.bad{color:#f55;border-color:#f55}
+  #rail{width:100%;height:6px;margin:14px 0 0;background:#222}
+  #fill{height:100%;width:0;background:#0f0}
+  #fill.done{background:#0f0}
+  #fill.bad{background:#f55}
+  #gostat{margin-top:12px;min-height:20px;color:#bbb;font:14px/1.4 monospace;
+    direction:ltr;text-align:center;word-break:break-word}
+  #gostat.ok{color:#0f0}
+  #gostat.bad{color:#f66;text-align:left;font-size:12px;white-space:pre-wrap}
+  #diag{display:none;width:100%;max-height:30vh;overflow:auto;margin:10px 0 0;
+    padding:8px;border:1px solid #333;background:#000;color:#ccc;
+    font:12px/1.4 monospace;text-align:left;white-space:pre-wrap;
+    word-break:break-all;-webkit-user-select:text;user-select:text;direction:ltr}
+  #buildmsg{margin-top:14px;min-height:14px;color:#888;font:12px/1.4 monospace;
+    text-align:center;direction:ltr}
+  #updbtn{display:inline-block;margin:8px auto 0;padding:10px 18px;border:1px solid #666;
+    background:#000;color:#ccc;font:12px/1.2 monospace;letter-spacing:1px;cursor:pointer;outline:none}
+  #updbtn:focus,#updbtn:active{border-color:#0f0;color:#0f0}
+  #note{margin:12px 0 0;color:#777;font:11px/1.5 monospace;text-align:center}
 
   /* build id at the top: stays visible even when the error view fills the screen */
   #buildtop{margin:0 0 8px;color:#7e93a5;font:12px/1.4 "Courier New",monospace;
@@ -114,7 +72,7 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-5ec022514db8"></script>
+<script src="./host.js?v=fw1404-57dc351a0a36"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
@@ -259,7 +217,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-5ec022514db8"; // @bump-build
+  var BUILD = "fw1404-57dc351a0a36"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -363,7 +321,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-5ec022514db8";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-57dc351a0a36";document.body.appendChild(m);
 })();
 </script>
 <script>

@@ -84,11 +84,13 @@ What the branch changes:
   build id stays at the top-left, the error text, the `console answer:` JSON
   and the log tail fill the whole screen (no scrolling needed on a TV), with
   **UPDATE / CLEAR CACHE** at the bottom. Same on `lite.html`.
-- **`lite.html`** is the same page and the same 8-step runner with minimal
-  styling (solid black, no gradients, no shadows, no pulse animation). It is a
-  cheap experiment for a PS4 Pro whose boot DMEM map does not fit: a lighter
-  page means a smaller browser-compositor GPU footprint, and the preflight
-  answer (`free_runs` / `gate_runs`) shows whether the map moved.
+- **Minimal styling on the main page.** `index.html`, `h.html` and `lite.html`
+  are now the same bytes: the 8-step runner with minimal styling (solid black,
+  no gradients, no shadows, no pulse animation) so the browser-compositor GPU
+  (DMEM) footprint stays as small as possible on a PS4 Pro whose boot DMEM map
+  does not fit. The root URL (https://azmoe.github.io/1404hen-fix/) and
+  `lite.html` behave identically; the preflight answer (`free_runs` /
+  `gate_runs`) shows whether the map moved.
 - `tools/preflight-sim.mjs` runs the preflight against a simulated DMEM device
   (fresh boot, the measured 4-run map, the held-region map -> `PLAN-OK`; heavy
   fragmentation, failed gate query, no free runs -> `NO-PLAN`; PS4 Pro low map
@@ -105,7 +107,7 @@ branch `main`, Pages: `main` / `/`):
     git push https://github.com/azmoe/1404hen-fix.git fix/step1-preflight:main
 
 The page is then at `https://azmoe.github.io/1404hen-fix/` and shows its own
-build id (currently `build fw1404-5ec022514db8`). Because the site root is
+build id (currently `build fw1404-57dc351a0a36`). Because the site root is
 `/<repo>/`, every path in the page stays relative, so the same tree works under
 either repo name.
 
@@ -285,7 +287,7 @@ commands and the operating notes are in [README-1404.md](README-1404.md).
 
 | path | what it is |
 |------|------------|
-| `index.html`, `h.html` | the one-button page (same file under two names); loads `host.js`, registers `sw.js` on https |
+| `index.html`, `h.html`, `lite.html` | the one-button page (same bytes under three names, minimal styling); loads `host.js`, registers `sw.js` on https |
 | `host.js` | in-page static host: XHR shim + the 8-step `/jb` runner, `/jbstat`, `/cmd` long-poll, `/result`, `/t` - replaces the Python server on GitHub Pages |
 | `sw.js` | service worker web cache (Cache Storage precache, version bumped by `tools/bump-cache.mjs`) |
 | `cache.appcache` | AppCache manifest for old PS4 WebKit (sha256 per entry, bumped by `tools/bump-cache.mjs`) |
