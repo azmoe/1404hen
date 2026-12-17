@@ -149,9 +149,33 @@ the last checkpoint tag live in the status line, and accepts the Pro block
 order in the gate verdict (lanes 0/1 = forged block Z+1 / prime block Z+9 when
 ORD0 > Z).
 
+### Second Pro test (build `fw1404-1e07113eddac`): the 655 gate call is the trigger
+
+The persisted checkpoint log survived the system dialog and shows exactly where
+the run stopped: step 1/8 preflight `PLAN-OK` (q=0x6b Z=0x1ae0 idxA=0x182a
+ORD0=0x23e7 gates 1/1), then AA1..AA14 in ~2 s: BOOT, OPTIONAL, MAP, MAP-OK
+(2 runs, 2685 blocks, largest 2656, lowest 0x43+29), GATE-REGION, PLAN-OK,
+NEIGHBOURHOOD (44 pools, fd 10..53), PAIR 1 forward, POOLS (A=54 V=55 W=56),
+PRIMED (V `0x0,0x1,0x0,0x0`), MMAP-SMALL (A `0x200000` at `0x207c0000`),
+A-654 (`len 0x20000`), A-READY (marker `0xa0de0001` at `Ava+0x400`),
+**AA14-GATE655** (`desc 0x10060aa1 idx 0x182a bit 33 -> A+0x143c8 = V+0x3c8`).
+Nothing arrived after AA14, so the PS4 system dialog appeared during the gate
+step itself: the `655` descriptor call on pool A (or the readback/counter read
+right after it).
+
+The gate is now an **in-bounds import** of one free block from a measured run
+into A: the kernel writes that block's bitmap bit inside A's own bitmap B
+(`A+0x8278+(blk>>6)*8`, inside A's `0x10480` object) and moves A's freeB by
+one - the same counter change the old gate import made - with no OOB write and
+no 655 syscall before the proven triple phase. On the base console the old
+gate bit was never consumed by V's 654 anyway (ORD0 blocks sit below q there),
+so V's 654 still maps V's own blocks. The lane check accepts the Pro block
+order (prime/forged blocks first when ORD0 > Z). Build
+`fw1404-92ac19853219`.
+
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
-`main`, Pages: `main` / `/`). Its build id is `fw1404-1e07113eddac`.
+`main`, Pages: `main` / `/`). Its build id is `fw1404-92ac19853219`.
 
 ## Why it is wired through the server and not into the bootstrap
 
