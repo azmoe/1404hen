@@ -97,6 +97,20 @@ and accepts q in `0x41..0x7F` when its Jgate window touches any gate run
 `q=0x6b Z=0x1ae0 ORD0=0x23e7 NEED=345` as soon as such a gate run exists; the
 simulator (`tools/preflight-sim.mjs`, 9/9) covers both outcomes.
 
+Second Pro run, widened planner (build `fw1404-463c98871be3`), cold boot:
+`free_runs ["0x43+29","0x1ae0+2656"]`, `gate_runs ["0x60000+704"]` (only one run
+in the whole pa hi `0x26..0x50` region), `q_window "0x41..0x4b"`, `failed
+[f1_window .. f7_any_gate]`, `plan null`. So the Pro's gate region has nothing
+free at `0x602C0..0x60FFF`, and its low blocks `0x1040..0x12FF` are occupied:
+with this heap geometry no q fits (`q 0x41..0x4B` needs Z in `0x1040..0x12FF`;
+`q 0x6B..0x7F`, which the `0x1AE0+2656` run would allow, needs a free gate
+block at `0x60A81..0x60FF5`). The preflight stops before firing; the console is
+untouched. One thing left to try on the Pro: set Video Output Resolution to
+**1080p** (a 4K framebuffer/compositor uses far more DMEM - the Pro has ~107 MiB
+in use at cold boot vs ~58 MiB on the base console), cold boot and re-run; the
+answer's `free_runs` / `gate_runs` show whether that frees the needed blocks.
+If it does not, the Pro needs a re-derived heap geometry, not a planner tweak.
+
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
 `main`, Pages: `main` / `/`). Its build id is `fw1404-07bcd7568092`.
@@ -206,8 +220,9 @@ The blob's full sha256 is
 - The seven execution commands are the ones that succeeded in the 2026-12-05
   session; step 3's gate is `"safe":true` (hardware answer `{"safe":true,
   "verdict":"NO-WINDOW"}`).
-- PS4 Pro CUH-7200 / 14.04: a cold boot returned `NO-PLAN` with
-  `free_runs ["0x43+29","0x1ae0+2656"]`. The planner widening above is tested
-  on the simulator and on that low map, but the Pro has not yet re-run the
-  widened build; whether its gate region has free blocks at `0x60A81..0x60FF5`
-  is what the next Pro run will show (`gate_runs` in the preflight answer).
+- PS4 Pro CUH-7200 / 14.04: two cold-boot preflights (old single-run gate
+  window, then the widened planner) both answered `NO-PLAN`; the second one
+  showed `gate_runs ["0x60000+704"]` only, so the Pro's boot DMEM map has no
+  free gate block for q 0x6B..0x7F and no free low blocks for q 0x41..0x4B.
+  Not yet tried on a Pro: video output 1080p (less DMEM in use) or a
+  re-derived geometry. Nothing was fired on the Pro in either run.
