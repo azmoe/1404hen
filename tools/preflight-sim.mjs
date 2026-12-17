@@ -17,10 +17,10 @@
  *   D heavy fragmentation (no 12-block run in q window)      -> NO-PLAN
  *   E gate-region query fails and no free gate block         -> NO-PLAN
  *   F no free runs at all                                    -> NO-PLAN
- *   G1 PS4 Pro CUH-7200 low map ["0x43+29","0x1ae0+2656"] plus a second
- *      gate run (0x60a90+64) that hosts q=0x6B's Jgate       -> PLAN-OK
- *   G2 same low map, gate region with only 0x60000+704       -> NO-PLAN
- *   G3 same low map, gate run exactly 0x60a81+53             -> PLAN-OK
+ *   G1 PS4 Pro low map ["0x43+29","0x1ae0+2656"] + a second gate run -> PLAN-OK
+ *   G2 the real PS4 Pro cold-boot map (gate_runs 0x60000+704 only)  -> PLAN-OK
+ *      with the 655-descriptor gate: q=0x6b Z=0x1ae0 ORD0=0x23e7
+ *   G3 same low map + gate run 0x60a81+53                           -> PLAN-OK
  *
  * It also asserts that every case opens /dev/dmem0 exactly once and closes it
  * exactly once (the preflight must never leak the fd) and that the only ioctl
@@ -141,19 +141,17 @@ all = run("A fresh boot (1632-run + gate 702)", [[0xea0, 1632], [0x60002, 702]],
 all = run("B measured 4-run map", [[0xea0, 416], [0x1043, 6], [0x104a, 54], [0x12fb, 517], [0x60002, 702]], {}, "PLAN-OK") && all;
 all = run("C held 0x1074..0x1468 (eight fires)", [[0xea0, 468], [0x1469, 151], [0x60002, 702]], {}, "PLAN-OK") && all;
 all = run("D heavy fragmentation", [[0xea0, 60], [0x1500, 50], [0x60002, 702]], {}, "NO-PLAN") && all;
-all = run("E gate query fails, no free gate block", [[0xea0, 1632]], { gateFails: true }, "NO-PLAN") && all;
+all = run("E gate region query fails (not needed by the 655 gate)", [[0xea0, 1632]], { gateFails: true }, "PLAN-OK") && all;
 all = run("F no free runs", [[0x60002, 702]], {}, "NO-PLAN") && all;
 /* PS4 Pro CUH-7200 / 14.04, cold boot, from the live preflight answer:
    free_runs ["0x43+29","0x1ae0+2656"], gate region largest run 0x60000+704. */
 all = run("G1 PS4 Pro low map + gate run covering q=0x6B (0x60a90+64)",
   [[0x43, 29], [0x1ae0, 2656], [0x60000, 704], [0x60a90, 64]], {}, "PLAN-OK") && all;
-all = run("G2 PS4 Pro low map, gate region only 0x60000+704",
-  [[0x43, 29], [0x1ae0, 2656], [0x60000, 704]], {}, "NO-PLAN") && all;
+all = run("G2 PS4 Pro cold-boot map, 655 gate (no free gate block needed)",
+  [[0x43, 29], [0x1ae0, 2656], [0x60000, 704]], {}, "PLAN-OK") && all;
 all = run("G3 PS4 Pro low map + exact gate run 0x60a81+53",
   [[0x43, 29], [0x1ae0, 2656], [0x60000, 704], [0x60a81, 53]], {}, "PLAN-OK") && all;
-/* A Pro whose boot low run happens to cover the 0x1040..0x12FF window fits the
-   EXISTING plan: the Pro's gate run 0x60000+704 already covers Jg 0x60001..0x602B5
-   for q 0x41..0x4B, and ORD0 comes from the 0x1ae0+2656 run. */
+/* A Pro whose boot low run covers the 0x1040..0x12FF window (q=0x41). */
 all = run("G4 PS4 Pro gate run + low run covering 0x1043..0x12FF",
   [[0x43, 29], [0x1043, 700], [0x1ae0, 2656], [0x60000, 704]], {}, "PLAN-OK") && all;
 console.log(all ? "ALL PASS" : "SOME FAILED");
