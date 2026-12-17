@@ -82,6 +82,31 @@
   var INFLIGHT_MAX = 1;        /* hand a command out once; never re-fire */
   var POLL_TIMEOUT = 25000;    /* /cmd long-poll timeout, like the server */
 
+  /* ---- crash-proof checkpoint log (localStorage) -------------------- *
+   * A PS4 system dialog ("There is not enough free system memory.") or a
+   * browser kill takes the whole page down, and the in-memory feed with it.
+   * Every /t checkpoint line is therefore mirrored to localStorage, and the
+   * page shows the saved tail on the next load: a photo of the reopened page
+   * still says exactly which AA... checkpoint was the last one reached. */
+  var LS_KEY = "fw1404_lastlog_v1";
+  var SAVED = [];
+  function lsGet(k) { try { return window.localStorage ? localStorage.getItem(k) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (window.localStorage) localStorage.setItem(k, v); } catch (e) { } }
+  function lsDel(k) { try { if (window.localStorage) localStorage.removeItem(k); } catch (e) { } }
+  function loadSaved() {
+    var raw = lsGet(LS_KEY);
+    if (!raw) return [];
+    try { var a = JSON.parse(raw); return (a && typeof a.length === "number") ? a : []; }
+    catch (e) { return []; }
+  }
+  function saveLog(line) {
+    SAVED.push(String(line));
+    while (SAVED.length > 80) SAVED.shift();
+    lsSet(LS_KEY, JSON.stringify(SAVED));
+  }
+  SAVED = loadSaved();
+  try { window.__PREVLOG = SAVED.slice(); } catch (e) { }
+
   var HOST = {
     feed: [],                  /* [{i,k,t,ts}] ordered transcript         */
     queue: [],                 /* commands waiting for the console        */
@@ -97,6 +122,9 @@
 
   function feedAdd(kind, text) {
     HOST.feed.push({ i: HOST.feed.length, k: kind, t: String(text), ts: hhmmss() });
+    if (kind === "log") {
+      try { saveLog(hhmmss() + " " + String(text)); } catch (e) { }
+    }
     if (kind === "res") notifyResultWaiters();
   }
 
@@ -420,6 +448,11 @@
     jb.steps = [];
     jb.started = hhmmss();
     jb.from = from;
+    /* a new run replaces the saved log of the previous one */
+    SAVED = [];
+    lsDel(LS_KEY);
+    try { window.__PREVLOG = []; } catch (e) { }
+    try { saveLog(hhmmss() + " build " + (window.__BUILD || "?") + " run started"); } catch (e) { }
     reply(200, JSON.stringify({ ok: true, state: "running", from: from, total: JB_STAGES.length }),
       "application/json");
     jbRun(from);

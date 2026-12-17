@@ -72,7 +72,7 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-d14a834ac74a"></script>
+<script src="./host.js?v=fw1404-1e07113eddac"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
@@ -128,6 +128,18 @@
     d.textContent=t; d.style.display="block"; d.scrollTop=d.scrollHeight;
   }
 
+  /* A previous run that ended with the browser gone (e.g. the PS4 system
+     dialog "There is not enough free system memory.") left its checkpoints
+     in localStorage (host.js): show them on load, so reopening the page is
+     enough to photograph where the run stopped. */
+  (function(){
+    var pv=null;
+    try{ pv=window.__PREVLOG; }catch(e){}
+    if(pv&&pv.length){
+      showDiag("previous run log ("+pv.length+" checkpoints):\n"+pv.join("\n"));
+    }
+  })();
+
   function get(u,cb){
     var x=new XMLHttpRequest();
     x.open("GET",u+(u.indexOf("?")<0?"?":"&")+"_="+(+new Date()),true);
@@ -177,7 +189,12 @@
           f.style.width=Math.round((k.step||0)/tot*100)+"%";
           if(k.state==="running"){
             b.className="run";b.textContent="Jailbreak Running";
-            s.textContent="step "+(k.step||0)+"/"+tot+(k.phase?(" - "+k.phase):"");
+            var lc="";
+            if(k.tail&&k.tail.length){
+              var tl=String(k.tail[k.tail.length-1]).replace(/^\s+/,"");
+              lc="  |  "+(tl.split(/\s+/)[0]||"");
+            }
+            s.textContent="step "+(k.step||0)+"/"+tot+(k.phase?(" - "+k.phase):"")+lc;
           }else if(k.state==="done"){
             clearInterval(poll);
             f.className="done";f.style.width="100%";
@@ -217,7 +234,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-d14a834ac74a"; // @bump-build
+  var BUILD = "fw1404-1e07113eddac"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -321,7 +338,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-d14a834ac74a";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-1e07113eddac";document.body.appendChild(m);
 })();
 </script>
 <script>
