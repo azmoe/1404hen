@@ -123,6 +123,11 @@ cheap test; if it also leaves the map unchanged, this chain cannot be planned
 on a CUH-7200 / 14.04 boot and a Pro-specific heap geometry would have to be
 re-derived on Pro hardware.
 
+Three Pro models (CUH-7200, CUH-7116B, CUH-7115B) all answered `NO-PLAN` with
+the identical map on builds `fw1404-463c98871be3`, `fw1404-57dc351a0a36` and
+`fw1404-e0f21203685e` - the Pro boot DMEM layout is consistent across
+CUH-71xx and CUH-72xx, so per-unit variation looks unlikely.
+
 **Pro support is map-dependent, not model-dependent.** The tested Pro's gate
 run (`0x60000+704`) already covers `Jg 0x60001..0x602B5` for q `0x41..0x4B`,
 and ORD0 fits in `0x1ae0+2656`; the only blocker on that unit is that its low
