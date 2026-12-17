@@ -13,13 +13,14 @@
  */
 "use strict";
 
-var VERSION = "fw1404-463c98871be3"; // @bump-version
+var VERSION = "fw1404-1564a0b78fe4"; // @bump-version
 var CACHE = VERSION;
 
 var ASSETS = [
   "./",
   "./index.html",
   "./h.html",
+  "./lite.html",
   "./host.js",
   "./chain_afunix.js",
   "./core.js",

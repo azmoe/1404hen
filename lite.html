@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en" dir="ltr" manifest="cache.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FW 14.04</title>
+<style>
+/* lite.html - the same page and the same 8-step runner with the minimal
+   styling on purpose: solid black, no gradients, no shadows, no pulse
+   animation. On a PS4 Pro the browser compositor's GPU (DMEM) footprint is
+   much larger at 4K; a lighter page is one of the cheap experiments to see
+   whether the boot DMEM map frees blocks the preflight needs. */
+  *{-webkit-box-sizing:border-box;box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;color:#fff;
+    font:18px/1.4 Arial,Helvetica,sans-serif;-webkit-user-select:none;user-select:none}
+  #state,#out{display:none!important}
+  main{height:100%;display:-webkit-box;display:-webkit-flex;display:flex;
+    -webkit-box-orient:vertical;-webkit-flex-direction:column;flex-direction:column;
+    -webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;
+    -webkit-box-align:center;-webkit-align-items:center;align-items:center;padding:16px}
+  #card{width:100%;max-width:560px;padding:16px;text-align:center}
+  #tag{color:#888;font:12px/1.4 monospace;letter-spacing:2px}
+  h1{margin:6px 0 0;font-size:36px;line-height:1.1;color:#fff}
+  #sub{margin:8px 0 0;color:#aaa;font:13px/1.4 monospace}
+  #gobtn{display:block;width:100%;margin:16px 0 0;padding:26px 10px;
+    border:2px solid #0f0;background:#000;color:#0f0;
+    font:bold 40px/1 Arial,Helvetica,sans-serif;letter-spacing:4px;cursor:pointer;outline:none}
+  #gobtn:focus{outline:2px solid #fff}
+  #gobtn[disabled]{color:#777;border-color:#444;font-size:26px}
+  #gobtn.run{color:#0f0;border-color:#0f0;font-size:24px;letter-spacing:1px}
+  #gobtn.done{color:#0f0;border-color:#0f0}
+  #gobtn.bad{color:#f55;border-color:#f55}
+  #rail{width:100%;height:6px;margin:14px 0 0;background:#222}
+  #fill{height:100%;width:0;background:#0f0}
+  #fill.done{background:#0f0}
+  #fill.bad{background:#f55}
+  #gostat{margin-top:12px;min-height:20px;color:#bbb;font:14px/1.4 monospace;
+    direction:ltr;text-align:center;word-break:break-word}
+  #gostat.ok{color:#0f0}
+  #gostat.bad{color:#f66;text-align:left;font-size:12px;white-space:pre-wrap}
+  #diag{display:none;width:100%;max-height:30vh;overflow:auto;margin:10px 0 0;
+    padding:8px;border:1px solid #333;background:#000;color:#ccc;
+    font:12px/1.4 monospace;text-align:left;white-space:pre-wrap;
+    word-break:break-all;-webkit-user-select:text;user-select:text;direction:ltr}
+  #buildmsg{margin-top:14px;min-height:14px;color:#888;font:12px/1.4 monospace;
+    text-align:center;direction:ltr}
+  #updbtn{display:inline-block;margin:8px auto 0;padding:10px 18px;border:1px solid #666;
+    background:#000;color:#ccc;font:12px/1.2 monospace;letter-spacing:1px;cursor:pointer;outline:none}
+  #updbtn:focus,#updbtn:active{border-color:#0f0;color:#0f0}
+  #note{margin:12px 0 0;color:#777;font:11px/1.5 monospace;text-align:center}
+</style>
+</head>
+<body>
+<script src="./host.js?v=fw1404-1564a0b78fe4"></script>
+<div id="state"></div><div id="out"></div>
+<main>
+  <section id="card">
+    <div id="tag">PS4 HEN LOADER</div>
+    <h1>FW 14.04</h1>
+    <p id="sub">GoldHEN v2.4b19 / one-button chain / 8 gated steps</p>
+    <button id="gobtn" disabled>WAIT</button>
+    <div id="rail"><div id="fill"></div></div>
+    <div id="gostat"></div>
+    <pre id="diag"></pre>
+    <div id="buildmsg"></div>
+    <button id="updbtn" type="button">UPDATE / CLEAR CACHE</button>
+    <div id="note">FW 14.04 only / one press per boot / memory-only until reboot</div>
+  </section>
+</main>
+
+<script>
+/* ES5 ONLY on purpose: this runs before anything else on the console.
+   ---------------------------------------------------------------------
+   THE ADDRESS BAR.
+   The bootstrap reads its settings out of location.search, and it is never
+   edited here, so they have to be in the URL when the module loads:
+     chain_afunix.js  repl, verbose, h1, primattempts
+     core.js          slots          <- 5000000 is MEASURED; 500000 gives
+                                        source-covered=false and ADDROF-FAIL
+   They are therefore pushed in with history.replaceState -- no navigation,
+   no second page load -- and taken straight back out again the moment the
+   console's own REPL is up. Waiting for the REPL is not a guess: it only
+   comes up after the whole primitive is built, so every one of those reads
+   is long past by then. (`auto` is NOT read by anything in the chain; the
+   old 14.02 page invented it for its own redirect, which is why there is no
+   redirect here at all.) */
+(function(){
+  var Q = "h1=1&repl=1&verbose=1&slots=5000000&primattempts=3";
+  var BARE = location.pathname;
+  function set(q){
+    try{ history.replaceState(null, "", q ? (BARE + "?" + q) : BARE); }catch(e){}
+  }
+  if(location.search.indexOf("slots=")<0) set(Q);
+  window.__cleanBar = function(){ set(""); };
+})();
+</script>
+
+<script>
+(function(){
+  var b=document.getElementById("gobtn"),s=document.getElementById("gostat"),
+      f=document.getElementById("fill"),d=document.getElementById("diag"),
+      armed=false,pressed=false;
+  function hideDiag(){ d.style.display="none"; d.textContent=""; }
+  function showDiag(t){
+    if(!t)return;
+    d.textContent=t; d.style.display="block"; d.scrollTop=d.scrollHeight;
+  }
+
+  function get(u,cb){
+    var x=new XMLHttpRequest();
+    x.open("GET",u+(u.indexOf("?")<0?"?":"&")+"_="+(+new Date()),true);
+    x.onreadystatechange=function(){
+      if(x.readyState!==4)return;
+      var j=null;try{j=JSON.parse(x.responseText);}catch(e){}
+      cb(x.status,j);
+    };
+    try{x.send(null);}catch(e){cb(0,null);}
+  }
+
+  /* ARMING. Not pressable until the console's own REPL is long-polling
+     GET /cmd -- that is what executes the stages, so arming on anything
+     else would queue work nothing is listening for. */
+  var waited=0,arm=setInterval(function(){
+    waited+=1000;
+    get("/jbstat",function(st,j){
+      if(j&&j.page_alive&&!armed&&!pressed){
+        armed=true;clearInterval(arm);
+        if(window.__cleanBar)window.__cleanBar();   /* settings are read; tidy up */
+        b.disabled=false;b.textContent="JB";s.textContent="";
+        try{b.focus();}catch(e){}
+      }
+    });
+    if(waited>240000&&!armed){
+      clearInterval(arm);b.className="bad";s.className="bad";
+      s.textContent="primitive did not come up - cold boot and reload";
+    }
+  },1000);
+
+  b.onclick=function(){
+    if(b.disabled||pressed)return;
+    pressed=true;b.disabled=true;b.className="run";b.textContent="Jailbreak Running";
+    s.className="";s.textContent="";hideDiag();
+    get("/jb",function(st,j){
+      if(!j||!j.ok){
+        b.className="bad";b.textContent="STOP";s.className="bad";
+        s.textContent=(j&&j.why)||("http "+st);
+        return;
+      }
+      var poll=setInterval(function(){
+        get("/jbstat",function(st2,k){
+          if(!k)return;
+          var tot=k.total||8;
+          f.style.width=Math.round((k.step||0)/tot*100)+"%";
+          if(k.state==="running"){
+            b.className="run";b.textContent="Jailbreak Running";
+            s.textContent="step "+(k.step||0)+"/"+tot+(k.phase?(" - "+k.phase):"");
+          }else if(k.state==="done"){
+            clearInterval(poll);
+            f.className="done";f.style.width="100%";
+            b.className="done";b.textContent="DONE";
+            s.className="ok";s.textContent="";
+            hideDiag();
+          }else if(k.state==="failed"){
+            clearInterval(poll);
+            f.className="bad";b.className="bad";b.textContent="STOP";
+            s.className="bad";s.textContent=k.err||"stopped";
+            /* On failure show the console's own last answer and the log
+               tail on the console's screen - no devtools on a PS4. */
+            var last=(k.steps&&k.steps.length)?k.steps[k.steps.length-1]:null;
+            var dt="";
+            if(last&&last.res!=null)dt+="console answer:\n"+last.res+"\n\n";
+            if(k.tail&&k.tail.length)dt+="log tail:\n"+k.tail.join("\n");
+            showDiag(dt);
+          }
+        });
+      },1000);
+    });
+  };
+})();
+</script>
+
+<script>
+/* BUILD + cache update (WebKitty-style swapCache flow + manual UPDATE).
+   BUILD is rewritten by tools/bump-cache.mjs on every deploy, together with
+   the ?v= query on host.js and chain_afunix.js (and the matching entries in
+   cache.appcache), so the line at the bottom of the screen tells you which
+   copy the console is running.
+   The manifest keeps the fixed URL cache.appcache: the console checks it on
+   every visit, sees the new sha256 lines, re-downloads the listed files and
+   fires updateready -> swapCache + reload (below). UPDATE / CLEAR CACHE is
+   the manual override: it drops local caches and navigates with ?fresh=, a
+   URL AppCache has no entry for, so the browser fetches a new page straight
+   from the network. */
+(function(){
+  var BUILD = "fw1404-1564a0b78fe4"; // @bump-build
+  var el=document.getElementById("buildmsg");
+  var ub=document.getElementById("updbtn");
+  var base="build "+BUILD;
+  function show(extra){ if(el)el.textContent=extra?base+"  |  "+extra:base; }
+  show("");
+  window.__BUILD=BUILD;
+  function runInProgress(){
+    /* true ONLY while the chain is actually running: after DONE / STOP the
+       page is free to swap in a newer build again (the old check treated a
+       failed STOP button as "in progress" and never auto-updated). */
+    try{
+      if(window.__HOST&&window.__HOST.jb&&window.__HOST.jb.state){
+        return window.__HOST.jb.state==="running";
+      }
+    }catch(e){}
+    var b=document.getElementById("gobtn");
+    if(!b)return false;
+    return b.className.indexOf("run")>=0;
+  }
+  function freshNav(msg){
+    show(msg||"reloading fresh...");
+    setTimeout(function(){
+      location.replace(location.pathname+"?fresh="+(+new Date()));
+    },350);
+  }
+  function hardUpdate(){
+    show("clearing local cache...");
+    try{ if(window.applicationCache){ try{ window.applicationCache.update(); }catch(e){} } }catch(e){}
+    try{
+      if(window.caches&&caches.keys){
+        caches.keys().then(function(ks){
+          for(var i=0;i<ks.length;i++){
+            if(ks[i].indexOf("fw1404-")===0){ try{ caches.delete(ks[i]); }catch(e){} }
+          }
+        })["catch"](function(){});
+      }
+    }catch(e){}
+    try{
+      if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations){
+        navigator.serviceWorker.getRegistrations().then(function(rs){
+          for(var i=0;i<rs.length;i++){ try{ rs[i].unregister(); }catch(e){} }
+        })["catch"](function(){});
+      }
+    }catch(e){}
+    freshNav("clearing local cache...");
+  }
+  if(ub)ub.onclick=function(){ hardUpdate(); };
+
+  var ac=window.applicationCache;
+  if(ac&&ac.addEventListener){
+    function pct(e){
+      return (e&&e.lengthComputable&&e.total)?(" "+Math.round(e.loaded/e.total*100)+"%"):"";
+    }
+    ac.addEventListener("checking",function(){ show("checking cache..."); });
+    ac.addEventListener("downloading",function(){ show("downloading update..."); });
+    ac.addEventListener("progress",function(e){ show("caching update"+pct(e)); });
+    ac.addEventListener("noupdate",function(){ show("cache up to date"); });
+    ac.addEventListener("cached",function(){ show("cached"); });
+    ac.addEventListener("updateready",function(){
+      try{ ac.swapCache(); }catch(e){}
+      if(!runInProgress()){
+        show("update cached - reloading...");
+        setTimeout(function(){ location.reload(); },900);
+      }else{
+        show("update cached - reload after this run");
+      }
+    });
+    ac.addEventListener("obsolete",function(){ show("cache obsolete"); });
+    ac.addEventListener("error",function(){ show(""); });
+    try{ ac.update(); }catch(e){}
+  }
+
+  /* Ask the server for the current manifest with a cache-busting query
+     (neither HTTP cache nor AppCache answers that URL) and compare its
+     build id with this page's BUILD. Newer -> navigate fresh once. */
+  function checkUpdate(){
+    try{
+      var x=new XMLHttpRequest();
+      x.open("GET","cache.appcache?t="+(+new Date()),true);
+      x.onreadystatechange=function(){
+        if(x.readyState!==4||x.status!==200)return;
+        var m=/# build (\S+)/.exec(x.responseText);
+        if(!m)return;
+        if(m[1]===BUILD){ if(!ac)show("up to date"); return; }
+        if(runInProgress()){ show("new build "+m[1]+" ready - UPDATE after this run"); return; }
+        var last=0;
+        try{ last=+(sessionStorage.getItem("fw1404_fresh")||0); }catch(e){}
+        if(last&&(Date.now()-last)<15000){ show("new build "+m[1]+" - press UPDATE"); return; }
+        try{ sessionStorage.setItem("fw1404_fresh",""+Date.now()); }catch(e){}
+        freshNav("new build "+m[1]+" - updating...");
+      };
+      x.send(null);
+    }catch(e){}
+  }
+  setTimeout(checkUpdate, 800);
+})();
+</script>
+
+<script>
+(function(){
+  var m=document.createElement("script");m.type="module";
+  m.src="./chain_afunix.js?v=fw1404-1564a0b78fe4";document.body.appendChild(m);
+})();
+</script>
+<script>
+/* Web cache (modern browsers, https only): sw.js precaches every file the
+   chain needs. Old PS4 WebKit has no service workers - it uses the
+   manifest="cache.appcache" attribute above instead. */
+(function(){
+  if(location.protocol!=="https:")return;
+  if(!("serviceWorker" in navigator))return;
+  window.addEventListener("load",function(){
+    try{
+      navigator.serviceWorker.register("./sw.js").then(function(reg){
+        try{ reg.update(); }catch(e){}
+      }).catch(function(){});
+    }catch(e){}
+  });
+})();
+</script>
+</body>
+</html>

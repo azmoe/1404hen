@@ -110,10 +110,16 @@ untouched. One thing left to try on the Pro: set Video Output Resolution to
 in use at cold boot vs ~58 MiB on the base console), cold boot and re-run; the
 answer's `free_runs` / `gate_runs` show whether that frees the needed blocks.
 If it does not, the Pro needs a re-derived heap geometry, not a planner tweak.
+Two cheap map-shaping experiments are provided for the Pro owner, both run
+after a cold boot with the same URL rules: video output **1080p** (and
+HDR / Deep Color Output off), and **`lite.html`** (same runner, minimal styling
+- no gradients, shadows or animations - so the browser compositor's GPU
+footprint is smaller). Either way the preflight answer's `free_runs` and
+`gate_runs` say whether the boot DMEM map moved.
 
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
-`main`, Pages: `main` / `/`). Its build id is `fw1404-07bcd7568092`.
+`main`, Pages: `main` / `/`). Its build id is `fw1404-1564a0b78fe4`.
 
 ## Why it is wired through the server and not into the bootstrap
 

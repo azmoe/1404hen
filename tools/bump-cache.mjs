@@ -30,6 +30,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const APP_FILES = [
   "index.html",
   "h.html",
+  "lite.html",
   "host.js",
   "chain_afunix.js",
   "core.js",
@@ -45,7 +46,7 @@ const APP_FILES = [
   "stages/02_hen_def.js",
   "fw14_patch_kexec_1404.js",
 ];
-const PAGES = ["index.html", "h.html"];
+const PAGES = ["index.html", "h.html", "lite.html"];
 const BUILD_RE = /^([ \t]*)var BUILD\s*=\s*"[^"]*";[ \t]*\/\/ @bump-build$/m;
 const SW_VERSION_RE = /^var VERSION = "[^"]*"; \/\/ @bump-version$/m;
 
