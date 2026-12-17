@@ -123,6 +123,17 @@ cheap test; if it also leaves the map unchanged, this chain cannot be planned
 on a CUH-7200 / 14.04 boot and a Pro-specific heap geometry would have to be
 re-derived on Pro hardware.
 
+**Pro support is map-dependent, not model-dependent.** The tested Pro's gate
+run (`0x60000+704`) already covers `Jg 0x60001..0x602B5` for q `0x41..0x4B`,
+and ORD0 fits in `0x1ae0+2656`; the only blocker on that unit is that its low
+run starts at `0x1ae0` instead of covering `0x1040..0x12FF`. A Pro whose boot
+map has a free run over `0x1040..0x12FF` fits the existing plan unchanged
+(simulator case G4: `q=0x41 Z=0x1043 ORD0=0x1ae0 NEED=345`), which is
+consistent with reports of some Pro owners succeeding while others do not. The
+preflight is the per-unit test: `PLAN-OK` -> the 8 steps run; `NO-PLAN` -> that
+boot's map does not fit. A Pro owner who gets `PLAN-OK` (or a Reddit Pro
+success) can help by sending the preflight answer (`free_runs` / `gate_runs`).
+
 The `fix/step1-preflight` branch is published as its own Pages site:
 https://azmoe.github.io/1404hen-fix/ (repo `azmoe/1404hen-fix`, default branch
 `main`, Pages: `main` / `/`). Its build id is `fw1404-57dc351a0a36`.

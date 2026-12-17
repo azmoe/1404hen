@@ -151,5 +151,10 @@ all = run("G2 PS4 Pro low map, gate region only 0x60000+704",
   [[0x43, 29], [0x1ae0, 2656], [0x60000, 704]], {}, "NO-PLAN") && all;
 all = run("G3 PS4 Pro low map + exact gate run 0x60a81+53",
   [[0x43, 29], [0x1ae0, 2656], [0x60000, 704], [0x60a81, 53]], {}, "PLAN-OK") && all;
+/* A Pro whose boot low run happens to cover the 0x1040..0x12FF window fits the
+   EXISTING plan: the Pro's gate run 0x60000+704 already covers Jg 0x60001..0x602B5
+   for q 0x41..0x4B, and ORD0 comes from the 0x1ae0+2656 run. */
+all = run("G4 PS4 Pro gate run + low run covering 0x1043..0x12FF",
+  [[0x43, 29], [0x1043, 700], [0x1ae0, 2656], [0x60000, 704]], {}, "PLAN-OK") && all;
 console.log(all ? "ALL PASS" : "SOME FAILED");
 process.exit(all ? 0 : 1);
