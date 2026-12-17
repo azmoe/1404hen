@@ -90,7 +90,7 @@
     lastPoll: 0,               /* ms timestamp of the last GET /cmd       */
     jb: {
       state: "idle", step: 0, total: 7, phase: "", ok: null, err: null,
-      steps: [], started: null, from: 1
+      steps: [], started: null, from: 1, model: null, pro_dmem: false
     }
   };
   window.__HOST = HOST;
@@ -366,6 +366,14 @@
         "application/json");
       return;
     }
+    var model = window.__PS4_MODEL;
+    if (!model || !/^(pro|slim|fat)$/.test(model.id) || window.__MODEL_LOADER_STARTED !== true) {
+      reply(200, JSON.stringify({ ok: false, why: "Select Pro / Slim / Fat and press START LOADER first." }),
+        "application/json");
+      return;
+    }
+    jb.model = model.id;
+    jb.pro_dmem = /[?&]pro_dmem_manual=1(?:&|$)/.test(String(location.search || ""));
     var from = 1;
     var m = /[?&]from=(\d+)/.exec(String(url));
     if (m) from = Math.max(1, Math.min(JB_STAGES.length, parseInt(m[1], 10)));
@@ -377,6 +385,8 @@
     jb.steps = [];
     jb.started = hhmmss();
     jb.from = from;
+    feedAdd("log", "MODEL  " + model.label + " (manual) / foreign DMEM release "
+      + (jb.pro_dmem ? "REQUESTED (confirm on console)" : "off"));
     reply(200, JSON.stringify({ ok: true, state: "running", from: from, total: JB_STAGES.length }),
       "application/json");
     jbRun(from);
@@ -387,7 +397,8 @@
     var j = {
       state: jb.state, step: jb.step, total: jb.total, phase: jb.phase,
       ok: jb.ok, err: jb.err, steps: jb.steps.slice(), started: jb.started,
-      from: jb.from
+      from: jb.from, model: jb.model || (window.__PS4_MODEL && window.__PS4_MODEL.id) || null,
+      pro_dmem: !!jb.pro_dmem
     };
     var age = HOST.lastPoll ? Date.now() - HOST.lastPoll : null;
     j.page_alive = !!(age !== null && age < 32000);

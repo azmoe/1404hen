@@ -136,6 +136,12 @@
       check("/jbstat reports page_alive", st0.page_alive === true && st0.state === "idle",
             "state=" + st0.state + " alive=" + st0.page_alive);
 
+      /* 3b. model guard: no JB without a selected model and a started loader */
+      var jbGuard = JSON.parse((await xhr("GET", "/jb", null)).t);
+      check("/jb refuses without selected model", jbGuard.ok === false && /Select Pro/.test(jbGuard.why), "why=" + jbGuard.why);
+      window.__PS4_MODEL = { id: "slim", label: "PS4 Slim", firmware: "14.04" };
+      window.__MODEL_LOADER_STARTED = true;
+
       /* 4. happy path: all 7 gates pass */
       var jb0 = JSON.parse((await xhr("GET", "/jb", null)).t);
       check("GET /jb starts run", jb0.ok === true && jb0.state === "running" && jb0.total === 7);
