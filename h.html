@@ -94,7 +94,7 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-07bcd7568092"></script>
+<script src="./host.js?v=fw1404-463c98871be3"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
@@ -235,7 +235,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-07bcd7568092"; // @bump-build
+  var BUILD = "fw1404-463c98871be3"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -243,10 +243,17 @@
   show("");
   window.__BUILD=BUILD;
   function runInProgress(){
+    /* true ONLY while the chain is actually running: after DONE / STOP the
+       page is free to swap in a newer build again (the old check treated a
+       failed STOP button as "in progress" and never auto-updated). */
+    try{
+      if(window.__HOST&&window.__HOST.jb&&window.__HOST.jb.state){
+        return window.__HOST.jb.state==="running";
+      }
+    }catch(e){}
     var b=document.getElementById("gobtn");
     if(!b)return false;
-    var t=b.textContent;
-    return b.disabled&&t!=="WAIT"&&t!=="JB";
+    return b.className.indexOf("run")>=0;
   }
   function freshNav(msg){
     show(msg||"reloading fresh...");
@@ -330,7 +337,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-07bcd7568092";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-463c98871be3";document.body.appendChild(m);
 })();
 </script>
 <script>
