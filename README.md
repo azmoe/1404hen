@@ -62,6 +62,10 @@ What the branch changes:
 - `selftest.html` now runs **27** checks: 8-step happy path, preflight NO-PLAN
   stop at step 1 (stage 01 never sent), stage-01 NOTHING-fired halt (2 retries,
   4 commands sent), forced safe-exit gate failure at step 3 (3 commands sent).
+- `tools/preflight-sim.mjs` runs the preflight against a simulated DMEM device
+  (fresh boot, the measured 4-run map, the held-region map -> `PLAN-OK`; heavy
+  fragmentation, failed gate query, no free runs -> `NO-PLAN`) and checks that
+  it opens/closes `/dev/dmem0` once and only issues ioctl `0xC0208016`.
 
 Publishing the branch as its own Pages site (`azmoe/1404hen-fix`, default
 branch `main`, Pages: `main` / `/`):
@@ -259,6 +263,7 @@ commands and the operating notes are in [README-1404.md](README-1404.md).
 | `serve_1404.py` | legacy Python host: static server + the same 8-step runner, kept for reference |
 | `tools/bump-cache.mjs` | Node script: re-hash cached files, rewrite `cache.appcache` + `sw.js` version |
 | `tools/serve.mjs` | Node static preview server (no virtual routes - `host.js` does that) |
+| `tools/preflight-sim.mjs` | Node test: runs `stages/00_preflight.js` against a simulated DMEM device (6 maps -> PLAN-OK / NO-PLAN) without a PS4 |
 | `selftest.html` | fake-console test of the in-page host (27 checks: happy path, preflight NO-PLAN, NOTHING-fired retries, gate failure) |
 | `.nojekyll` | tells GitHub Pages to serve the directory as-is |
 | `chain_afunix.js`, `core.js`, `mem.js`, `int64.js`, `ps4_offsets.js`, `rpc_worker.js`, `payload.bin` | the bootstrap |
