@@ -78,6 +78,12 @@ What the branch changes:
 - `selftest.html` now runs **27** checks: 8-step happy path, preflight NO-PLAN
   stop at step 1 (stage 01 never sent), stage-01 NOTHING-fired halt (2 retries,
   4 commands sent), forced safe-exit gate failure at step 3 (3 commands sent).
+- **Build id at the top + full-screen error view.** The page shows
+  `build fw1404-<hash>` at the top of the card as well as at the bottom, and
+  on `STOP` the card switches to a full-screen error view (`body.err`): the
+  build id stays at the top-left, the error text, the `console answer:` JSON
+  and the log tail fill the whole screen (no scrolling needed on a TV), with
+  **UPDATE / CLEAR CACHE** at the bottom. Same on `lite.html`.
 - **`lite.html`** is the same page and the same 8-step runner with minimal
   styling (solid black, no gradients, no shadows, no pulse animation). It is a
   cheap experiment for a PS4 Pro whose boot DMEM map does not fit: a lighter
@@ -99,7 +105,7 @@ branch `main`, Pages: `main` / `/`):
     git push https://github.com/azmoe/1404hen-fix.git fix/step1-preflight:main
 
 The page is then at `https://azmoe.github.io/1404hen-fix/` and shows its own
-build id (currently `build fw1404-1564a0b78fe4`). Because the site root is
+build id (currently `build fw1404-5ec022514db8`). Because the site root is
 `/<repo>/`, every path in the page stays relative, so the same tree works under
 either repo name.
 

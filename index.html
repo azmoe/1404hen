@@ -91,14 +91,35 @@
     #gobtn.run{font-size:22px;padding:20px 10px;letter-spacing:1px}
     #gostat.bad{font-size:12px}
   }
+
+  /* build id at the top: stays visible even when the error view fills the screen */
+  #buildtop{margin:0 0 8px;color:#7e93a5;font:12px/1.4 "Courier New",monospace;
+    letter-spacing:1.5px;direction:ltr;text-align:center}
+  /* full-screen error view (WebKitty-style): on STOP the card becomes the whole
+     screen and the error text + console answer + log tail fill it, so the
+     build id and the whole answer are readable on a TV without scrolling. */
+  body.err main{padding:0;display:block}
+  body.err #card{max-width:none;width:100%;height:100%;padding:14px 18px;
+    border:0;border-radius:0;overflow:auto;text-align:left;
+    -webkit-box-shadow:none;box-shadow:none;background:#070d12;background-image:none}
+  body.err #card:before{display:none}
+  body.err #tag,body.err h1,body.err #sub,body.err #rail,body.err #gobtn,
+  body.err #note,body.err #buildmsg{display:none}
+  body.err #buildtop{text-align:left;margin:0 0 10px;color:#8ee9c8;font-size:14px}
+  body.err #gostat{min-height:0;text-align:left;font-size:15px;line-height:1.5;
+    padding:0;border:0;background:transparent;color:#ffb3ad;word-break:break-word}
+  body.err #diag{display:block;max-height:none;overflow:visible;margin:12px 0 0;
+    font-size:14px;line-height:1.5;color:#dbe7f0}
+  body.err #updbtn{display:inline-block;margin:14px 0 0}
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-1564a0b78fe4"></script>
+<script src="./host.js?v=fw1404-5ec022514db8"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
     <div id="tag">PS4 HEN LOADER</div>
+    <div id="buildtop">build</div>
     <h1>FW 14.04</h1>
     <p id="sub">GoldHEN v2.4b19 / one-button chain / 8 gated steps</p>
     <button id="gobtn" disabled>WAIT</button>
@@ -182,11 +203,13 @@
   b.onclick=function(){
     if(b.disabled||pressed)return;
     pressed=true;b.disabled=true;b.className="run";b.textContent="Jailbreak Running";
+    document.body.className="";
     s.className="";s.textContent="";hideDiag();
     get("/jb",function(st,j){
       if(!j||!j.ok){
         b.className="bad";b.textContent="STOP";s.className="bad";
         s.textContent=(j&&j.why)||("http "+st);
+        document.body.className="err";
         return;
       }
       var poll=setInterval(function(){
@@ -213,6 +236,7 @@
             var dt="";
             if(last&&last.res!=null)dt+="console answer:\n"+last.res+"\n\n";
             if(k.tail&&k.tail.length)dt+="log tail:\n"+k.tail.join("\n");
+            document.body.className="err";
             showDiag(dt);
           }
         });
@@ -235,12 +259,14 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-1564a0b78fe4"; // @bump-build
+  var BUILD = "fw1404-5ec022514db8"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
   function show(extra){ if(el)el.textContent=extra?base+"  |  "+extra:base; }
   show("");
+  var bt=document.getElementById("buildtop");
+  if(bt)bt.textContent=base;
   window.__BUILD=BUILD;
   function runInProgress(){
     /* true ONLY while the chain is actually running: after DONE / STOP the
@@ -337,7 +363,7 @@
 <script>
 (function(){
   var m=document.createElement("script");m.type="module";
-  m.src="./chain_afunix.js?v=fw1404-1564a0b78fe4";document.body.appendChild(m);
+  m.src="./chain_afunix.js?v=fw1404-5ec022514db8";document.body.appendChild(m);
 })();
 </script>
 <script>
