@@ -246,6 +246,26 @@
     });
   }
 
+  /* Step 1 (stage 01) is wrapped so the console answers with a compact
+     summary instead of the whole RA tree: stringifying the full result in
+     the WebProcess can OOM on a PS4 Pro. The gates read the same fields. */
+  var STEP1_PRE = "(function(){var __st=(\n",
+      STEP1_POST = "\n);var __z=__st&&__st.Z;"
+        + "var __ra=__z&&(__z.RAref||(__z.I_phys&&__z.I_phys.RA));"
+        + "var __k=__ra&&__ra.KXW;"
+        + "var __ae=__k&&__k.after_evict;"
+        + "var __sr=window.__SR||null;"
+        + "return JSON.stringify({JLE:!!(__k&&__k.JLE===true),"
+        + "bad:__ae?__ae.bad:-1,"
+        + "sy_call:!!(__ae&&__ae.sy_call===true),"
+        + "verdict:__sr?__sr.VERDICT:null,"
+        + "uid:__st?__st.uid:null,"
+        + "FATAL:(__st&&__st.FATAL)||null,"
+        + "HALTED:(__st&&(__st.HALTED||(__z&&__z.HALTED)))||null,"
+        + "gate:!!(__z&&__z.F_GATE),"
+        + "alreadyPatched:!!(__ra&&__ra.KX&&__ra.KX.alreadyPatchedAll)});"
+        + "})()";
+
   function jbRun(from) {
     var jb = HOST.jb;
     var n = from;
@@ -272,6 +292,7 @@
       var loading = st.path ? loadStage(st.path) : Promise.resolve(st.lit);
       loading.then(function (sent) {
         sent = String(sent);
+        if (st.path === "stages/01_fire_bh.js") sent = STEP1_PRE + sent + STEP1_POST;
         feedAdd("log", "JB" + n + "-SEND  " + st.label + "  (" + sent.length + " B)");
         var mark = HOST.feed.length;
         var wait = waitForResult(mark, st.timeout);
@@ -295,7 +316,7 @@
           var gateShown = st.gates.length === 1 ? st.gates[0] : st.gates;
           jb.steps.push({
             n: n, label: st.label, ok: good, gate: gateShown,
-            res: String(res).slice(0, 400)
+            res: String(res).slice(0, 2000)
           });
           feedAdd("log", "JB" + n + "-" + (good ? "OK" : "GATE-FAILED") + "  " +
             st.label + "  gate " + pyRepr(gateShown) + " " +
@@ -304,7 +325,7 @@
             /* show the deepest unwrapped layer: a string result arrives
                double-JSON-encoded, and the escaped form is unreadable on a TV */
             var shown = String(cands[cands.length - 1]);
-            if (shown.length > 300) shown = shown.slice(0, 300) + "...";
+            if (shown.length > 1400) shown = shown.slice(0, 1400) + "...";
             fail("step " + n + " (" + st.label + "): the console's answer does not " +
               "contain " + pyRepr(gateShown) + " -- answer: " + shown +
               " -- stopping before the next step");

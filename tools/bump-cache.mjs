@@ -56,7 +56,6 @@ const SW_VERSION_RE = /^var VERSION = "[^"]*"; \/\/ @bump-version$/m;
    changed sha256 lines are what triggers the re-download. */
 const PAGE_RULES = [
   [/(<script[^>]*\bsrc="\.\/host\.js)\?v=[^"]*(")/, "?v="],
-  [/(m\.src="\.\/chain_afunix\.js)\?v=[^"]*(")/, "?v="],
 ];
 /* Files the page requests with ?v=<build>; the manifest lists them under
    that exact URL so AppCache still caches them (AppCache matches URLs
@@ -75,7 +74,7 @@ function checkPage(page, norm) {
   const need = [
     'manifest="cache.appcache"',
     'src="./host.js?v=__BUILD__"',
-    'm.src="./chain_afunix.js?v=__BUILD__"',
+    'm.src="./chain_afunix.js?v="+window.__BUILD',
     'var BUILD = "__BUILD__"; // @bump-build',
   ];
   for (const s of need) {

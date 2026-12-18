@@ -63,12 +63,38 @@ test("pro selection shows the experimental DMEM button, others hide it", () => {
   e.elements["model-select"].value = "slim"; e.elements["model-select"].onchange();
   assert.equal(e.elements["pro-dmem-btn"].style.display, "none");
 });
-test("normal start passes model= and no pro_dmem_manual", () => {
+test("Pro start requests the DMEM test; Slim and Fat never do", () => {
   const e = init(); e.elements["model-select"].value = "pro"; e.elements["model-select"].onchange();
   e.elements.gobtn.onclick();
   const p = new URL(e.context.location.href).searchParams;
-  assert.equal(p.get("model"), "pro"); assert.equal(p.has("pro_dmem_manual"), false);
+  assert.equal(p.get("model"), "pro"); assert.equal(p.get("pro_dmem_manual"), "1");
   assert.equal(e.modules.length, 1); assert.equal(e.store.get("fw1404_console_model_v1"), "pro");
+  assert.equal(e.context.__PS4_PRO_DMEM_MANUAL, true);
+  for (const model of ["slim", "fat"]) {
+    const s = init(); s.elements["model-select"].value = model; s.elements["model-select"].onchange();
+    s.elements.gobtn.onclick();
+    const sp = new URL(s.context.location.href).searchParams;
+    assert.equal(sp.get("model"), model); assert.equal(sp.has("pro_dmem_manual"), false);
+    assert.equal(s.context.__PS4_PRO_DMEM_MANUAL, false);
+  }
+});
+test("__cleanBar keeps pro_dmem_manual=1 so stage 01 still sees it at JB time", () => {
+  const e = init(); e.elements["model-select"].value = "pro"; e.elements["model-select"].onchange();
+  e.elements.gobtn.onclick();
+  assert.equal(new URL(e.context.location.href).searchParams.get("pro_dmem_manual"), "1");
+  e.context.__cleanBar();
+  const p = new URL(e.context.location.href).searchParams;
+  assert.equal(p.get("model"), "pro"); assert.equal(p.get("pro_dmem_manual"), "1");
+  assert.equal(e.context.__PS4_PRO_DMEM_MANUAL, true);
+  const s = init(); s.elements["model-select"].value = "slim"; s.elements["model-select"].onchange();
+  s.elements.gobtn.onclick(); s.context.__cleanBar();
+  const sp = new URL(s.context.location.href).searchParams;
+  assert.equal(sp.get("model"), "slim"); assert.equal(sp.has("pro_dmem_manual"), false);
+});
+test("module URL uses the stamped build exactly once", () => {
+  const e = init(); e.elements["model-select"].value = "pro"; e.elements["model-select"].onchange();
+  e.elements.gobtn.onclick();
+  assert.equal(e.modules[0].src, "./chain_afunix.js?v=" + e.context.__BUILD);
 });
 test("experimental Pro DMEM test requires confirm and sets pro_dmem_manual=1", () => {
   const e = init(); e.elements["model-select"].value = "pro"; e.elements["model-select"].onchange();
@@ -89,6 +115,13 @@ test("firmware gate blocks non-14.04", () => {
 });
 test("failure view builds TEST REPORT with code", () => {
   assert.ok(html.includes("TEST REPORT v1")); assert.ok(html.includes("PRO_DMEM_HALT")); assert.ok(html.includes("GATE_FAILED"));
+});
+test("host wraps step 1 with the compact summary (no full RA tree)", () => {
+  const h = read("host.js");
+  assert.ok(h.includes("STEP1_PRE")); assert.ok(h.includes("STEP1_POST"));
+  assert.ok(h.includes('st.path === "stages/01_fire_bh.js"'));
+  assert.ok(h.includes("JLE:!!(__k&&__k.JLE===true)"));
+  assert.ok(h.includes("sy_call:!!(__ae&&__ae.sy_call===true)"));
 });
 test("stage 01 carries opt-in manual DMEM + multi-slab planner, default off", () => {
   const src = read("stages/01_fire_bh.js");

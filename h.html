@@ -106,7 +106,7 @@
 </style>
 </head>
 <body>
-<script src="./host.js?v=fw1404-0abf2fe8ea65"></script>
+<script src="./host.js?v=fw1404-efd7eaf111bd"></script>
 <div id="state"></div><div id="out"></div>
 <main>
   <section id="card">
@@ -183,7 +183,7 @@
       source:"manual",memoryProfile:"shared-8MiB",foreignDmemRelease:false}:null;
     if(TOP)TOP.textContent="Console model: "+(ok?LABELS[model]:"not selected")+" / FW "+(fw||"not detected");
     if(NOTE)NOTE.textContent=model==="pro"?
-      "Pro: shared 8 MiB own buffer + payload preload. The DMEM release test is a separate optional step.":
+      "Pro: shared 8 MiB own buffer + payload preload. The DMEM release test asks for confirmation on the console before releasing any memory.":
       "Manual model selection. Same FW 14.04 offsets and all seven gates are retained.";
     if(BUTTON){
       BUTTON.disabled=!ok||fw!=="14.04";
@@ -197,7 +197,8 @@
   }
   window.__cleanBar=function(){
     var cfg=window.__PS4_MODEL;
-    try{history.replaceState(null,"",PATH+(cfg?"?model="+cfg.id:""));}catch(e){}
+    var extra=(cfg&&cfg.foreignDmemRelease)?"&pro_dmem_manual=1":"";
+    try{history.replaceState(null,"",PATH+(cfg?"?model="+cfg.id+extra:""));}catch(e){}
   };
   window.__startModelLoader=function(proDmem){
     if(locked||!window.__PS4_MODEL||fw!=="14.04")return;
@@ -206,11 +207,14 @@
     if(PROBTN)PROBTN.disabled=true;
     try{localStorage.setItem(KEY,window.__PS4_MODEL.id);}catch(e){}
     try{localStorage.setItem("fw1404_pro_dmem_test_v1",proDmem?"1":"0");}catch(e){}
+    var wantDmem=!!(proDmem||window.__PS4_MODEL.id==="pro");
     var Q="h1=1&repl=1&verbose=1&slots=5000000&primattempts=3";
-    var q=Q+"&model="+window.__PS4_MODEL.id+(proDmem?"&pro_dmem_manual=1":"");
-    if(proDmem&&window.__PS4_MODEL.id==="pro"){
+    var q=Q+"&model="+window.__PS4_MODEL.id+(wantDmem?"&pro_dmem_manual=1":"");
+    window.__PS4_PRO_DMEM_MANUAL=!!(wantDmem&&window.__PS4_MODEL.id==="pro");
+    try{localStorage.setItem("fw1404_pro_dmem_test_v1",window.__PS4_PRO_DMEM_MANUAL?"1":"0");}catch(e){}
+    if(wantDmem&&window.__PS4_MODEL.id==="pro"){
       window.__PS4_MODEL.foreignDmemRelease=true;
-      if(NOTE)NOTE.textContent="Pro: foreign DMEM release experiment enabled. Up to 12 x 64 KiB blocks may belong to another process.";
+      if(NOTE)NOTE.textContent="Pro: the DMEM release test runs only after the on-console confirmation.";
     }
     try{history.replaceState(null,"",PATH+"?"+q);}catch(e){}
     var x=new XMLHttpRequest();
@@ -227,7 +231,7 @@
       if(STATUS)STATUS.textContent="Preparing primitive for "+window.__PS4_MODEL.label+"...";
       if(BUTTON)BUTTON.textContent="WAIT";
       var m=document.createElement("script");m.type="module";
-      m.src="./chain_afunix.js?v=fw1404-0abf2fe8ea65"+window.__BUILD;
+      m.src="./chain_afunix.js?v="+window.__BUILD;
       m.onerror=function(){if(STATUS)STATUS.textContent="Loader module unavailable. Refresh the cache.";};
       document.body.appendChild(m);
     };
@@ -377,7 +381,7 @@
    URL AppCache has no entry for, so the browser fetches a new page straight
    from the network. */
 (function(){
-  var BUILD = "fw1404-0abf2fe8ea65"; // @bump-build
+  var BUILD = "fw1404-efd7eaf111bd"; // @bump-build
   var el=document.getElementById("buildmsg");
   var ub=document.getElementById("updbtn");
   var base="build "+BUILD;
@@ -471,8 +475,7 @@
 
 <script>
 /* The loader module is appended only by __startModelLoader(), after the user
-   has selected a console model. The commented reference below keeps the
-   build-stamp rule in tools/bump-cache.mjs: m.src="./chain_afunix.js?v=__BUILD__" */
+   has selected a console model. */
 </script>
 <script>
 /* Web cache (modern browsers, https only): sw.js precaches every file the

@@ -411,12 +411,15 @@
      pools/kernel writes. Nothing is released unless confirm() is accepted. */
   var PRO_DMEM_MANUAL_REQUESTED = false, PRO_DMEM_MANUAL = false;
   try {
-    var _dmemQuery = location.search || location.hash.slice(1) || "";
+    var _dmemQuery = window.__gr1404Query || location.search || location.hash.slice(1) || "";
     var _dmemParams = new URLSearchParams(_dmemQuery);
-    PRO_DMEM_MANUAL_REQUESTED = _dmemParams.get("pro_dmem_manual") === "1";
+    PRO_DMEM_MANUAL_REQUESTED = _dmemParams.get("pro_dmem_manual") === "1"
+      || window.__PS4_PRO_DMEM_MANUAL === true;
+    var _dmemModel = _dmemParams.get("model") === "pro"
+      || !!(window.__PS4_MODEL && window.__PS4_MODEL.id === "pro");
     var _dmemFw = /PlayStation\s*4[\/\s]+(\d+)\.(\d{1,2})(?!\d)/i.exec(navigator.userAgent || "");
     PRO_DMEM_MANUAL = PRO_DMEM_MANUAL_REQUESTED
-      && _dmemParams.get("model") === "pro"
+      && _dmemModel
       && !!_dmemFw && _dmemFw[1] === "14" && ("0" + _dmemFw[2]).slice(-2) === "04";
   } catch (_dmemParamErr) { }
   if (PRO_DMEM_MANUAL_REQUESTED && !PRO_DMEM_MANUAL)

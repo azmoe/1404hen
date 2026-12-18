@@ -4,6 +4,41 @@ Serves one page to the PS4 browser. Press **JB** and the page walks the
 console through seven gated commands, stopping at the first gate the console's
 own answer fails.
 
+## PS4 Pro support (model selector + DMEM release)
+
+1. On a PS4 with firmware 14.04 choose **PS4 Pro**, **PS4 Slim** or
+   **PS4 Fat / Original** on the page (manual selection; saved locally).
+2. Press **START LOADER**. The page preloads GoldHEN as an ArrayBuffer, then
+   loads the bootstrap module once.
+3. Wait for **JB**, press it once. Do not reload during the run.
+
+For **PS4 Pro** the loader passes `model=pro&pro_dmem_manual=1`. In stage 01,
+before the map enumeration, the manual DMEM test checks the `q=0x41` prime
+window (`0x1040..0x10FF`). If fewer than 12 consecutive blocks are free it
+shows an on-console **confirm** dialog naming the exact block range; accepting
+releases up to 12 occupied 64 KiB blocks that have NO owner record for this
+WebProcess (`0xC0208004` -> rc -1 / errno 2). Those blocks may belong to
+another process (video decoder, compositor): the video or the browser can
+freeze and the console may need a reboot. Every block is re-verified before
+release and verified free after release; any mismatch halts before pools or
+kernel writes. Cancel = nothing is released. The **RUN PRO DMEM TEST**
+button on the page starts the same path directly.
+
+After the release, stage 01 plans against the fresh map: gate-region free
+runs are bisected (all runs, not just the largest), the extended `q` window
+`0x01..0xFFF` is searched in a fallback pass, and multi-slab geometry
+`k=2..5` (V at `A + k*0x14000`, gate block `Jg = Z + 0xA0000*k - 0x41040 + 1`)
+is tried with the same assertions and live `jFree()` checks.
+
+Step 1 is wrapped so the console answers with a compact summary instead of
+the whole RA tree (stringifying the full result in the WebProcess can OOM).
+On STOP the page shows a **TEST REPORT** block (build, model, FW, `pro_dmem`,
+`code`, stage, error, answer, log tail) for copy/paste.
+
+Slim / Fat never send `pro_dmem_manual` and keep the original path. Not
+hardware-verified on a PS4 Pro yet: report the build id and the TEST REPORT
+block after a run.
+
 ## GitHub Pages + web cache (no Python)
 
 The site is fully static. The Python server is no longer needed: `host.js`
